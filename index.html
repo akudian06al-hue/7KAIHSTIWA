@@ -15,6 +15,8 @@
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
   <!-- Babel Standalone untuk kompilasi JSX langsung di browser / GitHub Pages -->
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <!-- Supabase JS Client v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <style>
@@ -38,171 +40,57 @@
     const { useState, useEffect, useMemo } = React;
 
     // ============================================================================
-    // KOMPONEN IKON RINGAN (BERJALAN LANCAR TANPA BUNDLER DI GITHUB PAGES)
+    // KONFIGURASI KONEKSI SUPABASE (PROJECT URL & ANON PUBLIC KEY)
+    // Anda dapat mengisi langsung di bawah ini ATAU mengaturnya lewat tombol
+    // "Koneksi Supabase" di halaman Login / Panel Admin aplikasi.
     // ============================================================================
-    function Icon({ name, className = "w-4 h-4", fill = "none" }) {
-      const paths = {
-        sun: <><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></>,
-        heart: <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>,
-        activity: <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>,
-        apple: <><path d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06Z"/><path d="M10 2c1 .5 2 2 2 5"/></>,
-        book: <><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></>,
-        users: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></>,
-        moon: <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>,
-        award: <><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></>,
-        flame: <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>,
-        star: <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>,
-        calendar: <><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></>,
-        checkCircle: <><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></>,
-        circle: <circle cx="12" cy="12" r="10"/>,
-        camera: <><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></>,
-        send: <><line x1="22" x2="11" y1="2" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></>,
-        userCheck: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></>,
-        shield: <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>,
-        barChart: <><line x1="12" x2="12" y1="20" y2="10"/><line x1="18" x2="18" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="16"/></>,
-        fileSpreadsheet: <><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h2"/><path d="M8 17h2"/><path d="M14 13h2"/><path d="M14 17h2"/></>,
-        printer: <><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></>,
-        sparkles: <><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></>,
-        chevronRight: <polyline points="9 18 15 12 9 6"/>,
-        search: <><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></>,
-        logOut: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></>,
-        menu: <><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></>,
-        x: <><line x1="18" x2="6" y1="6" y2="18"/><line x1="6" x2="18" y1="6" y2="18"/></>,
-        clock: <><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></>,
-        check: <polyline points="20 6 9 17 4 12"/>,
-        alertCircle: <><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></>,
-        download: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></>,
-        trophy: <><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></>,
-        lock: <><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></>,
-        keyRound: <><path d="M2 18v3c0 .6.4 1 1 1h4v-3h3v-3h2l1.4-1.4a6.5 6.5 0 1 0-4-4Z"/><circle cx="16.5" cy="7.5" r=".5"/></>,
-        eye: <><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></>,
-        eyeOff: <><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></>,
-        user: <><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></>,
-        school: <><path d="m4 6 8-4 8 4"/><path d="m18 10 4 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-8l4-2"/><path d="M14 22v-4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v4"/><path d="M18 5v17"/><path d="M6 5v17"/><circle cx="12" cy="9" r="2"/></>,
-        settings: <><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></>,
-        message: <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>,
-        thumbsUp: <><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2h0a3.13 3.13 0 0 1 3 3.88Z"/></>
-      };
+    const DEFAULT_SUPABASE_URL = "https://GANTI-DENGAN-PROJECT-ID-ANDA.supabase.co";
+    const DEFAULT_SUPABASE_ANON_KEY = "GANTI-DENGAN-ANON-PUBLIC-KEY-ANDA";
+    const DEFAULT_SCHOOL_UUID = "11111111-1111-1111-1111-111111111111";
 
-      return (
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill={fill}
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className={className}
-        >
-          {paths[name] || <circle cx="12" cy="12" r="10" />}
-        </svg>
-      );
+    function getStoredSupabaseConfig() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('7kaih_supabase_cfg') || '{}');
+        return {
+          url: saved.url || DEFAULT_SUPABASE_URL,
+          anonKey: saved.anonKey || DEFAULT_SUPABASE_ANON_KEY
+        };
+      } catch (e) {
+        return { url: DEFAULT_SUPABASE_URL, anonKey: DEFAULT_SUPABASE_ANON_KEY };
+      }
+    }
+
+    function createSupabaseClientSafe(cfg) {
+      if (
+        !window.supabase ||
+        !cfg?.url ||
+        !cfg?.anonKey ||
+        cfg.url.includes('GANTI-DENGAN') ||
+        cfg.anonKey.includes('GANTI-DENGAN')
+      ) {
+        return null;
+      }
+      try {
+        return window.supabase.createClient(cfg.url.trim(), cfg.anonKey.trim());
+      } catch (err) {
+        console.error('Gagal inisialisasi Supabase:', err);
+        return null;
+      }
     }
 
     // ============================================================================
-    // KONFIGURASI & DATA INITIAL (SIMULASI DATABASE TERSTRUKTUR)
+    // KONFIGURASI 7 KEBIASAAN, DATA AWAL, LOGO & KOMPONEN LAPORAN BULANAN
     // ============================================================================
+    const TODAY_STR = new Date().toISOString().split('T')[0];
 
     const HABITS_CONFIG = [
-      {
-        id: 'bangun_tidur',
-        number: 1,
-        title: 'Bangun Tidur',
-        shortTitle: 'Bangun Pagi',
-        description: 'Bangun pagi tepat waktu dengan semangat dan merapikan tempat tidur sendiri.',
-        color: 'from-amber-400 to-orange-500',
-        bgLight: 'bg-amber-50',
-        textCol: 'text-amber-600',
-        borderCol: 'border-amber-200',
-        badgeName: 'Bintang Pagi',
-        points: 15,
-        illustration: '🌅'
-      },
-      {
-        id: 'beribadah',
-        number: 2,
-        title: 'Beribadah',
-        shortTitle: 'Beribadah',
-        description: 'Melaksanakan ibadah sesuai agama dan kepercayaan dengan khusyuk serta bersyukur.',
-        color: 'from-emerald-400 to-teal-600',
-        bgLight: 'bg-emerald-50',
-        textCol: 'text-emerald-600',
-        borderCol: 'border-emerald-200',
-        badgeName: 'Rajin Beribadah',
-        points: 20,
-        illustration: '🤲'
-      },
-      {
-        id: 'berolahraga',
-        number: 3,
-        title: 'Berolahraga',
-        shortTitle: 'Olahraga',
-        description: 'Menggerakkan tubuh agar sehat, bugar, dan kuat setiap hari.',
-        color: 'from-sky-400 to-blue-600',
-        bgLight: 'bg-sky-50',
-        textCol: 'text-sky-600',
-        borderCol: 'border-sky-200',
-        badgeName: 'Si Sehat',
-        points: 15,
-        illustration: '⚽'
-      },
-      {
-        id: 'makan_bergizi',
-        number: 4,
-        title: 'Makan Bergizi',
-        shortTitle: 'Makan Sehat',
-        description: 'Mengonsumsi makanan sehat seimbang, sayur, buah, dan cukup air putih.',
-        color: 'from-lime-400 to-green-600',
-        bgLight: 'bg-lime-50',
-        textCol: 'text-lime-600',
-        borderCol: 'border-lime-200',
-        badgeName: 'Sahabat Gizi',
-        points: 15,
-        illustration: '🥗'
-      },
-      {
-        id: 'gemar_belajar',
-        number: 5,
-        title: 'Gemar Belajar',
-        shortTitle: 'Belajar',
-        description: 'Membaca buku dan mempelajari hal baru dengan rasa ingin tahu yang tinggi.',
-        color: 'from-blue-500 to-indigo-600',
-        bgLight: 'bg-blue-50',
-        textCol: 'text-blue-600',
-        borderCol: 'border-blue-200',
-        badgeName: 'Juara Belajar',
-        points: 20,
-        illustration: '📚'
-      },
-      {
-        id: 'bermasyarakat',
-        number: 6,
-        title: 'Bermasyarakat',
-        shortTitle: 'Sosial & Peduli',
-        description: 'Membantu orang tua, menolong teman, bergotong royong, dan menjaga lingkungan.',
-        color: 'from-orange-400 to-rose-500',
-        bgLight: 'bg-orange-50',
-        textCol: 'text-orange-600',
-        borderCol: 'border-orange-200',
-        badgeName: 'Anak Peduli',
-        points: 15,
-        illustration: '🤝'
-      },
-      {
-        id: 'tidur_cepat',
-        number: 7,
-        title: 'Tidur Cepat',
-        shortTitle: 'Tidur Cepat',
-        description: 'Istirahat malam tepat waktu agar tubuh segar kembali esok pagi.',
-        color: 'from-indigo-500 to-purple-600',
-        bgLight: 'bg-indigo-50',
-        textCol: 'text-indigo-600',
-        borderCol: 'border-indigo-200',
-        badgeName: 'Pejuang Istirahat',
-        points: 15,
-        illustration: '😴'
-      }
+      { id: 'bangun_tidur', number: 1, title: 'Bangun Tidur', shortTitle: 'Bangun Pagi', description: 'Bangun pagi tepat waktu dengan semangat dan merapikan tempat tidur sendiri.', color: 'from-amber-400 to-orange-500', bgLight: 'bg-amber-50', textCol: 'text-amber-600', borderCol: 'border-amber-200', badgeName: 'Bintang Pagi', points: 15, illustration: '🌅' },
+      { id: 'beribadah', number: 2, title: 'Beribadah', shortTitle: 'Beribadah', description: 'Melaksanakan ibadah sesuai agama dan kepercayaan dengan khusyuk serta bersyukur.', color: 'from-emerald-400 to-teal-600', bgLight: 'bg-emerald-50', textCol: 'text-emerald-600', borderCol: 'border-emerald-200', badgeName: 'Rajin Beribadah', points: 20, illustration: '🤲' },
+      { id: 'berolahraga', number: 3, title: 'Berolahraga', shortTitle: 'Olahraga', description: 'Menggerakkan tubuh agar sehat, bugar, dan kuat setiap hari.', color: 'from-sky-400 to-blue-600', bgLight: 'bg-sky-50', textCol: 'text-sky-600', borderCol: 'border-sky-200', badgeName: 'Si Sehat', points: 15, illustration: '⚽' },
+      { id: 'makan_bergizi', number: 4, title: 'Makan Bergizi', shortTitle: 'Makan Sehat', description: 'Mengonsumsi makanan sehat seimbang, sayur, buah, dan cukup air putih.', color: 'from-lime-400 to-green-600', bgLight: 'bg-lime-50', textCol: 'text-lime-600', borderCol: 'border-lime-200', badgeName: 'Sahabat Gizi', points: 15, illustration: '🥗' },
+      { id: 'gemar_belajar', number: 5, title: 'Gemar Belajar', shortTitle: 'Belajar', description: 'Membaca buku dan mempelajari hal baru dengan rasa ingin tahu yang tinggi.', color: 'from-blue-500 to-indigo-600', bgLight: 'bg-blue-50', textCol: 'text-blue-600', borderCol: 'border-blue-200', badgeName: 'Juara Belajar', points: 20, illustration: '📚' },
+      { id: 'bermasyarakat', number: 6, title: 'Bermasyarakat', shortTitle: 'Sosial & Peduli', description: 'Membantu orang tua, menolong teman, bergotong royong, dan menjaga lingkungan.', color: 'from-orange-400 to-rose-500', bgLight: 'bg-orange-50', textCol: 'text-orange-600', borderCol: 'border-orange-200', badgeName: 'Anak Peduli', points: 15, illustration: '🤝' },
+      { id: 'tidur_cepat', number: 7, title: 'Tidur Cepat', shortTitle: 'Tidur Cepat', description: 'Istirahat malam tepat waktu agar tubuh segar kembali esok pagi.', color: 'from-indigo-500 to-purple-600', bgLight: 'bg-indigo-50', textCol: 'text-indigo-600', borderCol: 'border-indigo-200', badgeName: 'Pejuang Istirahat', points: 15, illustration: '😴' }
     ];
 
     const DAILY_MOTIVATIONS = [
@@ -212,178 +100,14 @@
       "Tubuh yang sehat dan hati yang bersyukur adalah kunci meraih cita-cita setinggi langit."
     ];
 
-    // ============================================================================
-    // EVALUASI & KOMENTAR OTOMATIS KEBIASAAN (BAIK / CUKUP / PERLU BIMBINGAN)
-    // ============================================================================
-
-    function evaluateHabitEntry(habitId, data = {}) {
-      const hasNotes = (data.notes || '').trim().length >= 8;
-
-      if (habitId === 'bangun_tidur') {
-        const wake = data.wakeTime || '06:30';
-        if (wake <= '05:30' && data.madeBed) {
-          return {
-            rating: 'Baik',
-            badgeStyle: 'bg-emerald-100 text-emerald-800 border-emerald-300',
-            comment: 'Luar biasa! Bangun pagi tepat waktu dan langsung merapikan tempat tidur sendiri.'
-          };
-        }
-        if (wake <= '06:15' || data.madeBed) {
-          return {
-            rating: 'Cukup',
-            badgeStyle: 'bg-amber-100 text-amber-800 border-amber-300',
-            comment: 'Cukup baik! Coba bangun sedikit lebih pagi dan pastikan tempat tidur selalu dirapikan ya.'
-          };
-        }
-        return {
-          rating: 'Perlu Bimbingan',
-          badgeStyle: 'bg-rose-100 text-rose-800 border-rose-300',
-          comment: 'Perlu bimbingan: Yuk biasakan tidur lebih awal agar bisa bangun lebih pagi dan merapikan kamar.'
-        };
-      }
-
-      if (habitId === 'beribadah') {
-        const hasGratitude = (data.gratitude || '').trim().length >= 10;
-        const hasActivity = (data.activityType || '').trim().length >= 4;
-        if (hasActivity && hasGratitude && hasNotes) {
-          return {
-            rating: 'Baik',
-            badgeStyle: 'bg-emerald-100 text-emerald-800 border-emerald-300',
-            comment: 'Sangat baik! Ibadah dilaksanakan dengan khusyuk dan penuh rasa syukur.'
-          };
-        }
-        if (hasActivity && (hasGratitude || hasNotes)) {
-          return {
-            rating: 'Cukup',
-            badgeStyle: 'bg-amber-100 text-amber-800 border-amber-300',
-            comment: 'Cukup baik! Pertahankan rutinitas ibadahmu dan tuliskan hal yang kamu syukuri hari ini.'
-          };
-        }
-        return {
-          rating: 'Perlu Bimbingan',
-          badgeStyle: 'bg-rose-100 text-rose-800 border-rose-300',
-          comment: 'Perlu bimbingan: Mari tingkatkan kedisiplinan beribadah dan berdoa setiap hari.'
-        };
-      }
-
-      if (habitId === 'berolahraga') {
-        const mins = parseInt(String(data.duration || '0').replace(/\D/g, ''), 10) || 0;
-        if (mins >= 20 && (data.sportType || '').trim().length > 0) {
-          return {
-            rating: 'Baik',
-            badgeStyle: 'bg-emerald-100 text-emerald-800 border-emerald-300',
-            comment: 'Hebat! Tubuh aktif bergerak minimal 20 menit membuat badan sehat dan bugar.'
-          };
-        }
-        if (mins >= 10) {
-          return {
-            rating: 'Cukup',
-            badgeStyle: 'bg-amber-100 text-amber-800 border-amber-300',
-            comment: 'Cukup baik! Tambah durasi olahragamu menjadi 20–30 menit agar tubuh makin bugar.'
-          };
-        }
-        return {
-          rating: 'Perlu Bimbingan',
-          badgeStyle: 'bg-rose-100 text-rose-800 border-rose-300',
-          comment: 'Perlu bimbingan: Yuk luangkan waktu lebih banyak untuk peregangan atau olahraga ringan.'
-        };
-      }
-
-      if (habitId === 'makan_bergizi') {
-        const meals = [data.breakfast, data.lunch, data.dinner].filter(Boolean).length;
-        const water = Number(data.waterGlasses || 0);
-        if (meals >= 2 && water >= 6 && (data.veggiesFruits || '').trim().length > 2) {
-          return {
-            rating: 'Baik',
-            badgeStyle: 'bg-emerald-100 text-emerald-800 border-emerald-300',
-            comment: 'Mantap! Pola makan bergizi seimbang dengan sayur, buah, dan cukup air putih.'
-          };
-        }
-        if (meals >= 1 && water >= 4) {
-          return {
-            rating: 'Cukup',
-            badgeStyle: 'bg-amber-100 text-amber-800 border-amber-300',
-            comment: 'Cukup baik! Jangan lupa lengkapi dengan sayur, buah, dan minum 6–8 gelas air putih.'
-          };
-        }
-        return {
-          rating: 'Perlu Bimbingan',
-          badgeStyle: 'bg-rose-100 text-rose-800 border-rose-300',
-          comment: 'Perlu bimbingan: Biasakan sarapan pagi dan perbanyak minum air putih serta makan sayur.'
-        };
-      }
-
-      if (habitId === 'gemar_belajar') {
-        const mins = parseInt(String(data.duration || '0').replace(/\D/g, ''), 10) || 0;
-        const hasSubject = (data.subject || '').trim().length >= 3;
-        if (mins >= 30 && hasSubject && (data.readBook || (data.newKnowledge || '').trim().length >= 5)) {
-          return {
-            rating: 'Baik',
-            badgeStyle: 'bg-emerald-100 text-emerald-800 border-emerald-300',
-            comment: 'Juara! Semangat belajar mandiri dan membaca buku sangat membanggakan.'
-          };
-        }
-        if (hasSubject || mins >= 15) {
-          return {
-            rating: 'Cukup',
-            badgeStyle: 'bg-amber-100 text-amber-800 border-amber-300',
-            comment: 'Cukup baik! Coba tambah waktu membaca buku dan catat ilmu baru yang kamu temukan.'
-          };
-        }
-        return {
-          rating: 'Perlu Bimbingan',
-          badgeStyle: 'bg-rose-100 text-rose-800 border-rose-300',
-          comment: 'Perlu bimbingan: Yuk jadwalkan waktu belajar dan membaca buku minimal 30 menit setiap hari.'
-        };
-      }
-
-      if (habitId === 'bermasyarakat') {
-        const socialCount = [data.helpParents, data.helpFriends, data.gotongRoyong].filter(Boolean).length;
-        if (socialCount >= 2 || (socialCount >= 1 && (data.environmentCare || '').trim().length >= 5)) {
-          return {
-            rating: 'Baik',
-            badgeStyle: 'bg-emerald-100 text-emerald-800 border-emerald-300',
-            comment: 'Terpuji! Sikap peduli terhadap orang tua, teman, dan lingkungan sangat luar biasa.'
-          };
-        }
-        if (socialCount === 1) {
-          return {
-            rating: 'Cukup',
-            badgeStyle: 'bg-amber-100 text-amber-800 border-amber-300',
-            comment: 'Cukup baik! Terus biasakan membantu orang tua di rumah dan menjaga kebersihan sekitar.'
-          };
-        }
-        return {
-          rating: 'Perlu Bimbingan',
-          badgeStyle: 'bg-rose-100 text-rose-800 border-rose-300',
-          comment: 'Perlu bimbingan: Yuk mulai dari hal kecil seperti membantu orang tua atau merapikan lingkungan.'
-        };
-      }
-
-      // Default: tidur_cepat
-      const sleep = data.sleepTime || '22:00';
-      if (sleep <= '21:00' && (data.preparation || '').trim().length >= 5) {
-        return {
-          rating: 'Baik',
-          badgeStyle: 'bg-emerald-100 text-emerald-800 border-emerald-300',
-          comment: 'Hebat! Tidur malam tepat waktu dengan persiapan kebersihan diri yang baik.'
-        };
-      }
-      if (sleep <= '21:45') {
-        return {
-          rating: 'Cukup',
-          badgeStyle: 'bg-amber-100 text-amber-800 border-amber-300',
-          comment: 'Cukup baik! Usahakan tidur sebelum pukul 21.00 agar bangun esok hari lebih segar.'
-        };
-      }
-      return {
-        rating: 'Perlu Bimbingan',
-        badgeStyle: 'bg-rose-100 text-rose-800 border-rose-300',
-        comment: 'Perlu bimbingan: Tidur terlalu larut membuat tubuh cepat lelah, yuk tidur lebih awal!'
-      };
-    }
-
-    const TODAY_STR = new Date().toISOString().split('T')[0];
+    const MOCK_HISTORY_SUMMARY = {
+      '2026-11-25': 7,
+      '2026-11-26': 6,
+      '2026-11-27': 7,
+      '2026-11-28': 7,
+      '2026-11-29': 5,
+      '2026-11-30': 7,
+    };
 
     const INITIAL_SCHOOL_DATA = {
       schoolName: "SD NEGERI NUSANTARA 01",
@@ -396,93 +120,17 @@
       dinasLogoUrl: "",
       schoolLogoUrl: "",
       teachers: [
-        {
-          id: 'tch-1',
-          name: 'Ratna Sari, S.Pd.',
-          nip: '19890712 201503 2 004',
-          username: 'ratna5a',
-          password: '123',
-          className: '5A',
-          phone: '0812-3456-7890'
-        },
-        {
-          id: 'tch-2',
-          name: 'Budi Santoso, S.Pd.SD.',
-          nip: '19850321 201001 1 012',
-          username: 'budi5b',
-          password: '123',
-          className: '5B',
-          phone: '0813-9876-5432'
-        }
+        { id: 'tch-1', name: 'Ratna Sari, S.Pd.', nip: '19890712 201503 2 004', username: 'ratna5a', password: '123', className: '5A', phone: '0812-3456-7890' },
+        { id: 'tch-2', name: 'Budi Santoso, S.Pd.SD.', nip: '19850321 201001 1 012', username: 'budi5b', password: '123', className: '5B', phone: '0813-9876-5432' }
       ],
-      announcements: [
-        {
-          id: 1,
-          title: "Pekan Tantangan Bangun Pagi & Sarapan Sehat",
-          date: "2026-12-01",
-          author: "Admin Sekolah",
-          content: "Ayo selesaikan kebiasaan Bangun Tidur sebelum pukul 05.30 dan Makan Bergizi selama 7 hari berturut-turut untuk mendapatkan bonus 100 Poin!"
-        }
-      ]
+      announcements: []
     };
 
     const INITIAL_STUDENTS = [
-      {
-        id: 'std-1',
-        name: 'Bima Sakti Putra',
-        nisn: '014829101',
-        password: '123',
-        className: '5A',
-        avatar: '👦🏽',
-        religion: 'Islam',
-        points: 840,
-        streak: 12,
-        parentName: 'Bapak Hendra Wijaya',
-        parentPassword: '123',
-        badges: ['Bintang Pagi', 'Rajin Beribadah', 'Juara Belajar', 'Anak Indonesia Hebat']
-      },
-      {
-        id: 'std-2',
-        name: 'Kirana Larasati',
-        nisn: '014829102',
-        password: '123',
-        className: '5A',
-        avatar: '👧🏻',
-        religion: 'Kristen',
-        points: 915,
-        streak: 15,
-        parentName: 'Ibu Maria Simanjuntak',
-        parentPassword: '123',
-        badges: ['Bintang Pagi', 'Si Sehat', 'Sahabat Gizi', 'Anak Peduli', 'Anak Indonesia Hebat']
-      },
-      {
-        id: 'std-3',
-        name: 'I Made Bagus',
-        nisn: '014829103',
-        password: '123',
-        className: '5A',
-        avatar: '👦🏻',
-        religion: 'Hindu',
-        points: 620,
-        streak: 5,
-        parentName: 'Bapak I Wayan Sudira',
-        parentPassword: '123',
-        badges: ['Rajin Beribadah', 'Anak Peduli']
-      },
-      {
-        id: 'std-4',
-        name: 'Siti Aisyah Putri',
-        nisn: '014829104',
-        password: '123',
-        className: '5B',
-        avatar: '🧕🏽',
-        religion: 'Islam',
-        points: 410,
-        streak: 2,
-        parentName: 'Ibu Nurul Hidayah',
-        parentPassword: '123',
-        badges: ['Sahabat Gizi']
-      }
+      { id: 'std-1', name: 'Bima Sakti Putra', nisn: '014829101', password: '123', className: '5A', avatar: '👦🏽', religion: 'Islam', points: 840, streak: 12, parentName: 'Bapak Hendra Wijaya', parentPassword: '123', badges: ['Bintang Pagi', 'Rajin Beribadah', 'Juara Belajar', 'Anak Indonesia Hebat'] },
+      { id: 'std-2', name: 'Kirana Larasati', nisn: '014829102', password: '123', className: '5A', avatar: '👧🏻', religion: 'Kristen', points: 915, streak: 15, parentName: 'Ibu Maria Simanjuntak', parentPassword: '123', badges: ['Bintang Pagi', 'Si Sehat', 'Sahabat Gizi', 'Anak Peduli', 'Anak Indonesia Hebat'] },
+      { id: 'std-3', name: 'I Made Bagus', nisn: '014829103', password: '123', className: '5A', avatar: '👦🏻', religion: 'Hindu', points: 620, streak: 5, parentName: 'Bapak I Wayan Sudira', parentPassword: '123', badges: ['Rajin Beribadah', 'Anak Peduli'] },
+      { id: 'std-4', name: 'Siti Aisyah Putri', nisn: '014829104', password: '123', className: '5B', avatar: '🧕🏽', religion: 'Islam', points: 410, streak: 2, parentName: 'Ibu Nurul Hidayah', parentPassword: '123', badges: ['Sahabat Gizi'] }
     ];
 
     const INITIAL_JOURNALS = {
@@ -496,9 +144,9 @@
         habits: {
           bangun_tidur: { completed: true, timestamp: '05:15', wakeTime: '05:05', madeBed: true, condition: 'Segar dan Bersemangat', notes: 'Langsung membuka jendela kamar dan melipat selimut.' },
           beribadah: { completed: true, timestamp: '05:25', activityType: 'Salat Subuh & Doa Pagi', timeOfDay: 'Pagi', gratitude: 'Bersyukur masih diberi kesehatan dan keluarga yang menyayangi.', notes: 'Membaca doa untuk kedua orang tua.' },
-          berolahraga: { completed: true, timestamp: '06:00', sportType: 'Peregangan & Lari Kecil', duration: '20 menit', physicalActivity: 'Lari keliling halaman rumah', bodyCondition: 'Tubuh terasa hangat dan bugar' },
+          berolahraga: { completed: true, timestamp: '06:00', sportType: 'Peregangan & Lari Kecil', duration: '20 menit', physicalActivity: 'Lari keliling halaman rumah', bodyCondition: 'Tubuh bugar' },
           makan_bergizi: { completed: true, timestamp: '06:35', breakfast: true, lunch: true, dinner: false, veggiesFruits: 'Sayur bayam, telur dadar, pisang', waterGlasses: 6, notes: 'Minum air putih sebelum berangkat sekolah.' },
-          gemar_belajar: { completed: true, timestamp: '16:10', subject: 'Matematika - Pecahan', duration: '45 menit', readBook: true, newKnowledge: 'Menyederhanakan pecahan campuran.', notes: 'Mengerjakan latihan soal dengan mandiri.' },
+          gemar_belajar: { completed: true, timestamp: '16:10', subject: 'Matematika - Pecahan', duration: '45 menit', readBook: true, newKnowledge: 'Menyederhanakan pecahan campuran.', notes: 'Mengerjakan latihan soal mandiri.' },
           bermasyarakat: { completed: false, timestamp: null, helpParents: true, helpFriends: false, gotongRoyong: false, environmentCare: '' },
           tidur_cepat: { completed: false, timestamp: null, sleepTime: '21:00', preparation: '', dailyReflection: '' }
         }
@@ -515,25 +163,59 @@
           beribadah: { completed: true, timestamp: '05:15', activityType: 'Saat Teduh & Baca Alkitab', timeOfDay: 'Pagi', gratitude: 'Bersyukur untuk hari baru yang cerah.', notes: 'Berdoa bersama keluarga.' },
           berolahraga: { completed: true, timestamp: '05:45', sportType: 'Senam Anak Indonesia Hebat', duration: '25 menit', physicalActivity: 'Senam pagi dan lompat tali', bodyCondition: 'Sangat bugar' },
           makan_bergizi: { completed: true, timestamp: '18:30', breakfast: true, lunch: true, dinner: true, veggiesFruits: 'Sup wortel brokoli, ikan, jeruk', waterGlasses: 8, notes: 'Tidak jajan sembarangan.' },
-          gemar_belajar: { completed: true, timestamp: '17:00', subject: 'Bahasa Indonesia', duration: '60 menit', readBook: true, newKnowledge: 'Menemukan pesan moral dalam cerita rakyat Nusantara.', notes: 'Membaca buku cerita 15 halaman.' },
+          gemar_belajar: { completed: true, timestamp: '17:00', subject: 'Bahasa Indonesia', duration: '60 menit', readBook: true, newKnowledge: 'Menemukan pesan moral cerita rakyat.', notes: 'Membaca buku cerita 15 halaman.' },
           bermasyarakat: { completed: true, timestamp: '16:00', helpParents: true, helpFriends: true, gotongRoyong: true, environmentCare: 'Memilah sampah plastik dan organik' },
-          tidur_cepat: { completed: true, timestamp: '20:45', sleepTime: '20:50', preparation: 'Menggosok gigi, cuci kaki, menyiapkan tas sekolah', dailyReflection: 'Hari ini sangat menyenangkan karena bisa menyelesaikan semua tugas.' }
+          tidur_cepat: { completed: true, timestamp: '20:45', sleepTime: '20:50', preparation: 'Menggosok gigi dan cuci kaki', dailyReflection: 'Hari ini sangat menyenangkan.' }
         }
       }
     };
 
-    const MOCK_HISTORY_SUMMARY = {
-      '2026-11-25': 7,
-      '2026-11-26': 6,
-      '2026-11-27': 7,
-      '2026-11-28': 7,
-      '2026-11-29': 5,
-      '2026-11-30': 7,
-    };
-
-    // ============================================================================
-    // LOGO APLIKASI & KOP SURAT SEKOLAH (UNTUK DEPAN & SEMUA LAPORAN)
-    // ============================================================================
+    function evaluateHabitEntry(habitId, data = {}) {
+      const hasNotes = (data.notes || '').trim().length >= 8;
+      if (habitId === 'bangun_tidur') {
+        const wake = data.wakeTime || '06:30';
+        if (wake <= '05:30' && data.madeBed) return { rating: 'Baik', badgeStyle: 'bg-emerald-100 text-emerald-800 border-emerald-300', comment: 'Luar biasa! Bangun pagi tepat waktu dan langsung merapikan tempat tidur sendiri.' };
+        if (wake <= '06:15' || data.madeBed) return { rating: 'Cukup', badgeStyle: 'bg-amber-100 text-amber-800 border-amber-300', comment: 'Cukup baik! Coba bangun sedikit lebih pagi dan pastikan tempat tidur selalu dirapikan ya.' };
+        return { rating: 'Perlu Bimbingan', badgeStyle: 'bg-rose-100 text-rose-800 border-rose-300', comment: 'Perlu bimbingan: Yuk biasakan tidur lebih awal agar bisa bangun lebih pagi.' };
+      }
+      if (habitId === 'beribadah') {
+        const hasGratitude = (data.gratitude || '').trim().length >= 10;
+        const hasActivity = (data.activityType || '').trim().length >= 4;
+        if (hasActivity && hasGratitude && hasNotes) return { rating: 'Baik', badgeStyle: 'bg-emerald-100 text-emerald-800 border-emerald-300', comment: 'Sangat baik! Ibadah dilaksanakan dengan khusyuk dan penuh rasa syukur.' };
+        if (hasActivity && (hasGratitude || hasNotes)) return { rating: 'Cukup', badgeStyle: 'bg-amber-100 text-amber-800 border-amber-300', comment: 'Cukup baik! Pertahankan rutinitas ibadahmu dan tuliskan hal yang kamu syukuri.' };
+        return { rating: 'Perlu Bimbingan', badgeStyle: 'bg-rose-100 text-rose-800 border-rose-300', comment: 'Perlu bimbingan: Mari tingkatkan kedisiplinan beribadah dan berdoa setiap hari.' };
+      }
+      if (habitId === 'berolahraga') {
+        const mins = parseInt(String(data.duration || '0').replace(/\D/g, ''), 10) || 0;
+        if (mins >= 20 && (data.sportType || '').trim().length > 0) return { rating: 'Baik', badgeStyle: 'bg-emerald-100 text-emerald-800 border-emerald-300', comment: 'Hebat! Tubuh aktif bergerak minimal 20 menit membuat badan sehat dan bugar.' };
+        if (mins >= 10) return { rating: 'Cukup', badgeStyle: 'bg-amber-100 text-amber-800 border-amber-300', comment: 'Cukup baik! Tambah durasi olahragamu menjadi 20–30 menit agar makin bugar.' };
+        return { rating: 'Perlu Bimbingan', badgeStyle: 'bg-rose-100 text-rose-800 border-rose-300', comment: 'Perlu bimbingan: Yuk luangkan waktu lebih banyak untuk olahraga ringan.' };
+      }
+      if (habitId === 'makan_bergizi') {
+        const meals = [data.breakfast, data.lunch, data.dinner].filter(Boolean).length;
+        const water = Number(data.waterGlasses || 0);
+        if (meals >= 2 && water >= 6 && (data.veggiesFruits || '').trim().length > 2) return { rating: 'Baik', badgeStyle: 'bg-emerald-100 text-emerald-800 border-emerald-300', comment: 'Mantap! Pola makan bergizi seimbang dengan sayur, buah, dan cukup air putih.' };
+        if (meals >= 1 && water >= 4) return { rating: 'Cukup', badgeStyle: 'bg-amber-100 text-amber-800 border-amber-300', comment: 'Cukup baik! Jangan lupa lengkapi dengan sayur, buah, dan 6–8 gelas air putih.' };
+        return { rating: 'Perlu Bimbingan', badgeStyle: 'bg-rose-100 text-rose-800 border-rose-300', comment: 'Perlu bimbingan: Biasakan sarapan pagi dan perbanyak minum air putih serta sayur.' };
+      }
+      if (habitId === 'gemar_belajar') {
+        const mins = parseInt(String(data.duration || '0').replace(/\D/g, ''), 10) || 0;
+        const hasSubject = (data.subject || '').trim().length >= 3;
+        if (mins >= 30 && hasSubject && (data.readBook || (data.newKnowledge || '').trim().length >= 5)) return { rating: 'Baik', badgeStyle: 'bg-emerald-100 text-emerald-800 border-emerald-300', comment: 'Juara! Semangat belajar mandiri dan membaca buku sangat membanggakan.' };
+        if (hasSubject || mins >= 15) return { rating: 'Cukup', badgeStyle: 'bg-amber-100 text-amber-800 border-amber-300', comment: 'Cukup baik! Coba tambah waktu membaca buku dan catat ilmu baru yang ditemukan.' };
+        return { rating: 'Perlu Bimbingan', badgeStyle: 'bg-rose-100 text-rose-800 border-rose-300', comment: 'Perlu bimbingan: Yuk jadwalkan waktu belajar dan membaca minimal 30 menit setiap hari.' };
+      }
+      if (habitId === 'bermasyarakat') {
+        const socialCount = [data.helpParents, data.helpFriends, data.gotongRoyong].filter(Boolean).length;
+        if (socialCount >= 2 || (socialCount >= 1 && (data.environmentCare || '').trim().length >= 5)) return { rating: 'Baik', badgeStyle: 'bg-emerald-100 text-emerald-800 border-emerald-300', comment: 'Terpuji! Sikap peduli terhadap orang tua, teman, dan lingkungan sangat luar biasa.' };
+        if (socialCount === 1) return { rating: 'Cukup', badgeStyle: 'bg-amber-100 text-amber-800 border-amber-300', comment: 'Cukup baik! Terus biasakan membantu orang tua di rumah dan menjaga kebersihan.' };
+        return { rating: 'Perlu Bimbingan', badgeStyle: 'bg-rose-100 text-rose-800 border-rose-300', comment: 'Perlu bimbingan: Yuk mulai dari hal kecil seperti membantu orang tua di rumah.' };
+      }
+      const sleep = data.sleepTime || '22:00';
+      if (sleep <= '21:00' && (data.preparation || '').trim().length >= 5) return { rating: 'Baik', badgeStyle: 'bg-emerald-100 text-emerald-800 border-emerald-300', comment: 'Hebat! Tidur malam tepat waktu dengan persiapan kebersihan diri yang baik.' };
+      if (sleep <= '21:45') return { rating: 'Cukup', badgeStyle: 'bg-amber-100 text-amber-800 border-amber-300', comment: 'Cukup baik! Usahakan tidur sebelum pukul 21.00 agar bangun esok hari lebih segar.' };
+      return { rating: 'Perlu Bimbingan', badgeStyle: 'bg-rose-100 text-rose-800 border-rose-300', comment: 'Perlu bimbingan: Tidur terlalu larut membuat tubuh cepat lelah, yuk tidur lebih awal!' };
+    }
 
     function AppEmblemLogo({ className = "w-11 h-11" }) {
       return (
@@ -602,14 +284,10 @@
               )}
             </div>
             <div className="text-center flex-1">
-              {schoolData.departmentName.split('\n').map((line, i) => (
-                <p key={i} className="text-xs sm:text-sm font-bold uppercase tracking-wide text-slate-700 leading-tight">
-                  {line}
-                </p>
+              {(schoolData.departmentName || '').split('\n').map((line, i) => (
+                <p key={i} className="text-xs sm:text-sm font-bold uppercase tracking-wide text-slate-700 leading-tight">{line}</p>
               ))}
-              <h2 className="text-lg sm:text-2xl font-black uppercase tracking-tight text-slate-900 mt-1">
-                {schoolData.schoolName}
-              </h2>
+              <h2 className="text-lg sm:text-2xl font-black uppercase tracking-tight text-slate-900 mt-1">{schoolData.schoolName}</h2>
               <p className="text-[11px] sm:text-xs text-slate-600 mt-0.5">{schoolData.schoolAddress}</p>
               <p className="text-[11px] font-bold text-emerald-700 mt-0.5">
                 Tahun Pelajaran {schoolData.academicYear} • Semester {schoolData.semester}
@@ -625,9 +303,7 @@
           </div>
           {reportTitle && (
             <div className="text-center mt-4">
-              <h3 className="text-sm sm:text-base font-extrabold uppercase underline decoration-2 underline-offset-4 text-slate-900">
-                {reportTitle}
-              </h3>
+              <h3 className="text-sm sm:text-base font-extrabold uppercase underline decoration-2 underline-offset-4 text-slate-900">{reportTitle}</h3>
               {subtitle && <p className="text-xs text-slate-600 mt-1">{subtitle}</p>}
             </div>
           )}
@@ -656,10 +332,6 @@
       );
     }
 
-    // ============================================================================
-    // KOMPONEN LAPORAN BULANAN (1 BULAN / 30 HARI) 7 KEBIASAAN ANAK INDONESIA HEBAT
-    // ============================================================================
-
     function MonthlyHabitReportSection({ schoolData, students, journals, scopeTitle, teacherName, teacherNip, showToast }) {
       const [selectedMonth, setSelectedMonth] = useState('2026-11');
       const [selectedHabitFilter, setSelectedHabitFilter] = useState('ALL');
@@ -680,9 +352,7 @@
           HABITS_CONFIG.forEach((h, hIdx) => {
             let actualCount = 0;
             Object.values(journals).forEach(j => {
-              if (j.studentId === st.id && j.date?.startsWith(selectedMonth) && j.habits?.[h.id]?.completed) {
-                actualCount++;
-              }
+              if (j.studentId === st.id && j.date?.startsWith(selectedMonth) && j.habits?.[h.id]?.completed) actualCount++;
             });
             const seedOffset = ((sIdx * 3 + hIdx * 2) % 5) - 2;
             const simulated = Math.min(totalDays, Math.max(actualCount, Math.round(totalDays * baseFactor) + seedOffset));
@@ -693,11 +363,9 @@
           const maxPossible = totalDays * 7;
           const pct = Math.round((totalDone / maxPossible) * 100);
           const predicate =
-            pct >= 80
-              ? { label: 'Baik', style: 'bg-emerald-100 text-emerald-800 border-emerald-300' }
-              : pct >= 60
-                ? { label: 'Cukup', style: 'bg-amber-100 text-amber-800 border-amber-300' }
-                : { label: 'Perlu Bimbingan', style: 'bg-rose-100 text-rose-800 border-rose-300' };
+            pct >= 80 ? { label: 'Baik', style: 'bg-emerald-100 text-emerald-800 border-emerald-300' } :
+            pct >= 60 ? { label: 'Cukup', style: 'bg-amber-100 text-amber-800 border-amber-300' } :
+            { label: 'Perlu Bimbingan', style: 'bg-rose-100 text-rose-800 border-rose-300' };
 
           return { student: st, habitCounts, totalDone, maxPossible, pct, predicate };
         });
@@ -727,20 +395,14 @@
           'No,NISN,Nama Siswa,Kelas,Bangun Pagi (/30),Beribadah (/30),Olahraga (/30),Makan Sehat (/30),Gemar Belajar (/30),Bermasyarakat (/30),Tidur Cepat (/30),Total Capaian,Persentase,Predikat'
         ];
         const rows = monthlyRows.map((r, idx) => [
-          idx + 1,
-          r.student.nisn,
-          `"${r.student.name}"`,
-          r.student.className,
+          idx + 1, r.student.nisn, `"${r.student.name}"`, r.student.className,
           ...HABITS_CONFIG.map(h => r.habitCounts[h.id]),
-          `${r.totalDone}/${r.maxPossible}`,
-          `${r.pct}%`,
-          `"${r.predicate.label}"`
+          `${r.totalDone}/${r.maxPossible}`, `${r.pct}%`, `"${r.predicate.label}"`
         ].join(','));
-
         const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + [...headers, ...rows].join("\n");
         const link = document.createElement("a");
         link.setAttribute("href", encodeURI(csvContent));
-        link.setAttribute("download", `Laporan_Bulanan_7KAIH_${selectedMonth}.csv`);
+        link.setAttribute("download", `Laporan_Bulanan_7KAIH_${selectedMonth}_${scopeTitle.replace(/\s+/g, '_')}.csv`);
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
@@ -751,45 +413,20 @@
         <div className="bg-white rounded-3xl p-6 sm:p-8 border-2 border-emerald-200 shadow-sm space-y-6">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 pb-4 print:hidden">
             <div>
-              <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold">
-                REKAPITULASI 1 BULAN (30 HARI)
-              </span>
-              <h3 className="text-xl font-extrabold text-slate-800 mt-1.5">
-                Laporan Bulanan 7 Gerakan Kebiasaan Anak Indonesia Hebat
-              </h3>
-              <p className="text-xs text-slate-500">
-                Cakupan: <strong>{scopeTitle}</strong> • Periode: <strong>{monthLabel}</strong>
-              </p>
+              <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold">REKAPITULASI 1 BULAN (30 HARI)</span>
+              <h3 className="text-xl font-extrabold text-slate-800 mt-1.5">Laporan Bulanan 7 Gerakan Kebiasaan Anak Indonesia Hebat</h3>
+              <p className="text-xs text-slate-500">Cakupan: <strong>{scopeTitle}</strong> • Periode: <strong>{monthLabel}</strong></p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <input
-                type="month"
-                value={selectedMonth}
-                onChange={e => setSelectedMonth(e.target.value)}
-                className="text-xs font-bold bg-slate-100 px-3 py-2.5 rounded-xl border border-slate-200"
-              />
-              <select
-                value={selectedHabitFilter}
-                onChange={e => setSelectedHabitFilter(e.target.value)}
-                className="text-xs font-bold bg-slate-100 px-3 py-2.5 rounded-xl border border-slate-200"
-              >
+              <input type="month" value={selectedMonth} onChange={e => setSelectedMonth(e.target.value)} className="text-xs font-bold bg-slate-100 px-3 py-2.5 rounded-xl border border-slate-200" />
+              <select value={selectedHabitFilter} onChange={e => setSelectedHabitFilter(e.target.value)} className="text-xs font-bold bg-slate-100 px-3 py-2.5 rounded-xl border border-slate-200">
                 <option value="ALL">Semua 7 Kebiasaan</option>
-                {HABITS_CONFIG.map(h => (
-                  <option key={h.id} value={h.id}>{h.number}. {h.title}</option>
-                ))}
+                {HABITS_CONFIG.map(h => <option key={h.id} value={h.id}>{h.number}. {h.title}</option>)}
               </select>
-              <button
-                type="button"
-                onClick={handleExportMonthlyCSV}
-                className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm"
-              >
+              <button type="button" onClick={handleExportMonthlyCSV} className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm">
                 <Icon name="download" /> Unduh Excel Bulanan
               </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold flex items-center gap-1.5"
-              >
+              <button type="button" onClick={() => window.print()} className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold flex items-center gap-1.5">
                 <Icon name="printer" /> Cetak / PDF
               </button>
             </div>
@@ -826,8 +463,7 @@
                     .filter(h => selectedHabitFilter === 'ALL' || h.id === selectedHabitFilter)
                     .map(h => (
                       <th key={h.id} className="border border-slate-400 p-2 text-center">
-                        {h.shortTitle}
-                        <span className="block text-[9px] font-normal text-slate-500">(hari/30)</span>
+                        {h.shortTitle}<span className="block text-[9px] font-normal text-slate-500">(hari/30)</span>
                       </th>
                     ))}
                   <th className="border border-slate-400 p-2 text-center">Total</th>
@@ -845,16 +481,12 @@
                     {HABITS_CONFIG
                       .filter(h => selectedHabitFilter === 'ALL' || h.id === selectedHabitFilter)
                       .map(h => (
-                        <td key={h.id} className="border border-slate-400 p-2 text-center font-semibold">
-                          {row.habitCounts[h.id]}/30
-                        </td>
+                        <td key={h.id} className="border border-slate-400 p-2 text-center font-semibold">{row.habitCounts[h.id]}/30</td>
                       ))}
                     <td className="border border-slate-400 p-2 text-center font-bold">{row.totalDone}/{row.maxPossible}</td>
                     <td className="border border-slate-400 p-2 text-center font-extrabold">{row.pct}%</td>
                     <td className="border border-slate-400 p-2 text-center">
-                      <span className={`px-2 py-0.5 rounded-full border text-[10px] font-extrabold ${row.predicate.style}`}>
-                        {row.predicate.label}
-                      </span>
+                      <span className={`px-2 py-0.5 rounded-full border text-[10px] font-extrabold ${row.predicate.style}`}>{row.predicate.label}</span>
                     </td>
                   </tr>
                 ))}
@@ -862,19 +494,150 @@
             </table>
           </div>
 
-          <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 text-xs text-slate-700 space-y-1">
-            <p className="font-extrabold text-slate-800">Keterangan Penilaian Bulanan:</p>
-            <p>• <strong>Baik (≥ 80%):</strong> Peserta didik konsisten melaksanakan 7 kebiasaan baik hampir setiap hari dalam sebulan.</p>
-            <p>• <strong>Cukup (60% – 79%):</strong> Peserta didik cukup rutin melaksanakan 7 kebiasaan baik dan terus didorong konsistensinya.</p>
-            <p>• <strong>Perlu Bimbingan (&lt; 60%):</strong> Memerlukan pendampingan kolaboratif antara wali kelas dan orang tua di rumah.</p>
-          </div>
+          <ReportSignatureBlock schoolData={schoolData} teacherName={teacherName} teacherNip={teacherNip} dateStr={TODAY_STR} />
+        </div>
+      );
+    }
 
-          <ReportSignatureBlock
-            schoolData={schoolData}
-            teacherName={teacherName}
-            teacherNip={teacherNip}
-            dateStr={TODAY_STR}
-          />
+    // ============================================================================
+    // KOMPONEN IKON RINGAN (BERJALAN LANCAR TANPA BUNDLER DI GITHUB PAGES)
+    // ============================================================================
+    function Icon({ name, className = "w-4 h-4", fill = "none" }) {
+      const paths = {
+        sun: <><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></>,
+        heart: <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>,
+        activity: <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>,
+        apple: <><path d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06Z"/><path d="M10 2c1 .5 2 2 2 5"/></>,
+        book: <><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></>,
+        users: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></>,
+        moon: <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>,
+        award: <><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></>,
+        flame: <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>,
+        star: <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>,
+        calendar: <><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></>,
+        checkCircle: <><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></>,
+        circle: <circle cx="12" cy="12" r="10"/>,
+        camera: <><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></>,
+        send: <><line x1="22" x2="11" y1="2" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></>,
+        userCheck: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></>,
+        shield: <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>,
+        barChart: <><line x1="12" x2="12" y1="20" y2="10"/><line x1="18" x2="18" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="16"/></>,
+        fileSpreadsheet: <><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h2"/><path d="M8 17h2"/><path d="M14 13h2"/><path d="M14 17h2"/></>,
+        printer: <><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></>,
+        sparkles: <><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></>,
+        chevronRight: <polyline points="9 18 15 12 9 6"/>,
+        search: <><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></>,
+        logOut: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></>,
+        menu: <><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></>,
+        x: <><line x1="18" x2="6" y1="6" y2="18"/><line x1="6" x2="18" y1="6" y2="18"/></>,
+        clock: <><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></>,
+        check: <polyline points="20 6 9 17 4 12"/>,
+        alertCircle: <><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></>,
+        download: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></>,
+        trophy: <><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></>,
+        lock: <><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></>,
+        keyRound: <><path d="M2 18v3c0 .6.4 1 1 1h4v-3h3v-3h2l1.4-1.4a6.5 6.5 0 1 0-4-4Z"/><circle cx="16.5" cy="7.5" r=".5"/></>,
+        eye: <><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></>,
+        eyeOff: <><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></>,
+        user: <><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></>,
+        school: <><path d="m4 6 8-4 8 4"/><path d="m18 10 4 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-8l4-2"/><path d="M14 22v-4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v4"/><path d="M18 5v17"/><path d="M6 5v17"/><circle cx="12" cy="9" r="2"/></>,
+        settings: <><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></>,
+        message: <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>,
+        thumbsUp: <><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2h0a3.13 3.13 0 0 1 3 3.88Z"/></>,
+        database: <><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></>
+      };
+
+      return (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill={fill}
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={className}
+        >
+          {paths[name] || <circle cx="12" cy="12" r="10" />}
+        </svg>
+      );
+    }
+
+    // ============================================================================
+    // KOMPONEN MODAL PENGATURAN KONEKSI SUPABASE (PROJECT URL & ANON PUBLIC KEY)
+    // ============================================================================
+
+    function SupabaseConfigModal({ config, status, onSave, onClose }) {
+      const [url, setUrl] = useState(config.url.includes('GANTI-DENGAN') ? '' : config.url);
+      const [anonKey, setAnonKey] = useState(config.anonKey.includes('GANTI-DENGAN') ? '' : config.anonKey);
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        onSave({ url: url.trim(), anonKey: anonKey.trim() });
+      };
+
+      return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 relative">
+            <button type="button" onClick={onClose} className="absolute top-4 right-4 p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600">
+              <Icon name="x" className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                <Icon name="database" className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-lg font-extrabold text-slate-800">Hubungkan Database Supabase</h3>
+                <p className="text-xs text-slate-500">Masukkan Project URL & anon public key dari Supabase Dashboard</p>
+              </div>
+            </div>
+
+            <div className={`mb-4 p-3 rounded-2xl text-xs font-bold border ${
+              status === 'connected'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                : 'bg-amber-50 border-amber-200 text-amber-800'
+            }`}>
+              Status Saat Ini: {status === 'connected' ? '🟢 Terhubung ke PostgreSQL Supabase' : '🟡 Mode Demo Lokal (Belum terhubung ke Supabase)'}
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-extrabold text-slate-700 mb-1">Project URL</label>
+                <input
+                  type="url"
+                  required
+                  value={url}
+                  onChange={e => setUrl(e.target.value)}
+                  placeholder="https://xxxxxxxxxxxx.supabase.co"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 font-mono text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block font-extrabold text-slate-700 mb-1">anon public key</label>
+                <textarea
+                  rows={3}
+                  required
+                  value={anonKey}
+                  onChange={e => setAnonKey(e.target.value)}
+                  placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 font-mono text-[11px] focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                />
+              </div>
+              <p className="text-[11px] text-slate-500">
+                Lokasi di Supabase: <strong>Project Settings → API → Project URL & Project API keys (anon public)</strong>.
+              </p>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                <button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">
+                  Tutup
+                </button>
+                <button type="submit" className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold shadow-sm">
+                  Simpan & Hubungkan
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       );
     }
@@ -883,7 +646,7 @@
     // KOMPONEN HALAMAN LOGIN (AKSES PRIVAT MURID & GURU WALI KELAS)
     // ============================================================================
 
-    function LoginScreen({ schoolData, students, onLogin }) {
+    function LoginScreen({ schoolData, students, onLogin, supabaseStatus, onOpenSupabaseModal }) {
       const [selectedRole, setSelectedRole] = useState('siswa');
       const [identifier, setIdentifier] = useState('');
       const [password, setPassword] = useState('');
@@ -928,14 +691,22 @@
               </div>
 
               <div className="mt-8 space-y-3 bg-black/15 p-4 rounded-2xl border border-white/15 text-xs">
-                <div className="flex items-center gap-2 font-extrabold text-amber-300">
-                  <Icon name="shield" className="w-4 h-4 shrink-0" />
-                  <span>KEAMANAN & PRIVASI TERJAMIN</span>
-                </div>
-                <p className="text-emerald-50 leading-relaxed text-[11px]">
-                  Setiap jurnal bersifat pribadi dan dilindungi password. Jurnal hanya dapat dibuka oleh <strong>Murid yang bersangkutan</strong> dan <strong>Guru Wali Kelasnya</strong> saja.
-                </p>
-              </div>
+            <div className="flex items-center gap-2 font-extrabold text-amber-300">
+              <Icon name="shield" className="w-4 h-4 shrink-0" />
+              <span>KEAMANAN & PRIVASI TERJAMIN</span>
+            </div>
+            <p className="text-emerald-50 leading-relaxed text-[11px]">
+              Setiap jurnal bersifat pribadi dan dilindungi password. Jurnal hanya dapat dibuka oleh <strong>Murid yang bersangkutan</strong> dan <strong>Guru Wali Kelasnya</strong> saja.
+            </p>
+            <button
+              type="button"
+              onClick={onOpenSupabaseModal}
+              className="w-full mt-2 py-2 px-3 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-[11px] font-extrabold flex items-center justify-center gap-1.5 transition-all"
+            >
+              <Icon name="database" className="w-3.5 h-3.5" />
+              <span>{supabaseStatus === 'connected' ? '🟢 Supabase Terhubung' : '⚙️ Atur Koneksi Supabase'}</span>
+            </button>
+          </div>
             </div>
 
             <div className="lg:col-span-7 p-7 sm:p-9 flex flex-col justify-center">
@@ -954,12 +725,7 @@
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => {
-                      setSelectedRole(item.id);
-                      setIdentifier('');
-                      setPassword('');
-                      setErrorMsg('');
-                    }}
+                    onClick={() => { setSelectedRole(item.id); setIdentifier(''); setPassword(''); setErrorMsg(''); }}
                     className={`py-2.5 px-3 rounded-2xl border text-xs font-extrabold flex flex-col items-center gap-1 transition-all ${
                       selectedRole === item.id
                         ? 'bg-emerald-50 border-emerald-500 text-emerald-800 shadow-sm'
@@ -988,9 +754,7 @@
                     {selectedRole === 'admin' && 'Username Administrator'}
                   </label>
                   <div className="relative">
-                    <span className="text-slate-400 absolute left-3.5 top-3.5">
-                      <Icon name="user" />
-                    </span>
+                    <span className="text-slate-400 absolute left-3.5 top-3.5"><Icon name="user" /></span>
                     <input
                       type="text"
                       required
@@ -1009,9 +773,7 @@
                 <div>
                   <label className="block text-xs font-extrabold text-slate-700 mb-1.5">Password</label>
                   <div className="relative">
-                    <span className="text-slate-400 absolute left-3.5 top-3.5">
-                      <Icon name="keyRound" />
-                    </span>
+                    <span className="text-slate-400 absolute left-3.5 top-3.5"><Icon name="keyRound" /></span>
                     <input
                       type={showPassword ? 'text' : 'password'}
                       required
@@ -1043,41 +805,11 @@
                   Klik Akun Demo untuk Menguji Hak Akses:
                 </p>
                 <div className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => quickFillAccount('siswa', students[0]?.nisn || '014829101', students[0]?.password || '123')}
-                    className="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold border border-emerald-200"
-                  >
-                    🎒 Murid: Bima (5A)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => quickFillAccount('siswa', students[3]?.nisn || '014829104', students[3]?.password || '123')}
-                    className="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-bold border border-amber-200"
-                  >
-                    🎒 Murid: Siti (5B)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => quickFillAccount('guru', 'ratna5a', '123')}
-                    className="px-2.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 text-[11px] font-bold border border-sky-200"
-                  >
-                    👩‍🏫 Wali Kelas 5A
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => quickFillAccount('guru', 'budi5b', '123')}
-                    className="px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-[11px] font-bold border border-indigo-200"
-                  >
-                    👨‍🏫 Wali Kelas 5B
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => quickFillAccount('admin', 'admin', 'admin123')}
-                    className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold border border-slate-300"
-                  >
-                    🛡️ Admin
-                  </button>
+                  <button type="button" onClick={() => quickFillAccount('siswa', students[0]?.nisn || '014829101', students[0]?.password || '123')} className="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold border border-emerald-200">🎒 Murid: Bima (5A)</button>
+                  <button type="button" onClick={() => quickFillAccount('siswa', students[3]?.nisn || '014829104', students[3]?.password || '123')} className="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-bold border border-amber-200">🎒 Murid: Siti (5B)</button>
+                  <button type="button" onClick={() => quickFillAccount('guru', 'ratna5a', '123')} className="px-2.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 text-[11px] font-bold border border-sky-200">👩‍🏫 Wali Kelas 5A</button>
+                  <button type="button" onClick={() => quickFillAccount('guru', 'budi5b', '123')} className="px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-[11px] font-bold border border-indigo-200">👨‍🏫 Wali Kelas 5B</button>
+                  <button type="button" onClick={() => quickFillAccount('admin', 'admin', 'admin123')} className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold border border-slate-300">🛡️ Admin</button>
                 </div>
               </div>
             </div>
@@ -1732,7 +1464,10 @@
     // DASHBOARD ADMIN SEKOLAH
     // ============================================================================
 
-    function AdminDashboard({ activeTab, schoolData, setSchoolData, students, setStudents, journals, auditLogs, logActivity, showToast }) {
+    function AdminDashboard({
+      activeTab, schoolData, setSchoolData, students, setStudents, journals,
+      auditLogs, logActivity, showToast, supabaseClient, supabaseStatus, onOpenSupabaseModal
+    }) {
       const [newAnnouncement, setNewAnnouncement] = useState({ title: '', content: '' });
       const [newStudent, setNewStudent] = useState({ name: '', nisn: '', password: '123', className: '5A', religion: 'Islam', parentName: '' });
       const [newTeacher, setNewTeacher] = useState({ name: '', nip: '', username: '', password: '123', className: '5A', phone: '' });
@@ -1798,6 +1533,25 @@
             return;
           }
           setStudents(prev => [...prev, ...imported]);
+          if (supabaseClient) {
+            supabaseClient.from('students').upsert(
+              imported.map(s => ({
+                school_id: DEFAULT_SCHOOL_UUID,
+                nisn: s.nisn,
+                name: s.name,
+                password_hash: s.password,
+                class_name: s.className,
+                avatar: s.avatar,
+                religion: s.religion,
+                points: s.points,
+                streak: s.streak,
+                badges: s.badges,
+                parent_name: s.parentName,
+                parent_password_hash: s.parentPassword
+              })),
+              { onConflict: 'nisn' }
+            );
+          }
           logActivity('Admin Sekolah', `Mengimpor ${imported.length} data siswa dari file Excel/CSV`);
           showToast(`Berhasil mengimpor ${imported.length} data siswa!`);
         };
@@ -1843,6 +1597,20 @@
             return;
           }
           setSchoolData(prev => ({ ...prev, teachers: [...(prev.teachers || []), ...importedTeachers] }));
+          if (supabaseClient) {
+            supabaseClient.from('teachers').upsert(
+              importedTeachers.map(t => ({
+                school_id: DEFAULT_SCHOOL_UUID,
+                nip: t.nip,
+                name: t.name,
+                username: t.username,
+                password_hash: t.password,
+                class_name: t.className,
+                phone: t.phone
+              })),
+              { onConflict: 'username' }
+            );
+          }
           logActivity('Admin Sekolah', `Mengimpor ${importedTeachers.length} data guru wali dari file Excel/CSV`);
           showToast(`Berhasil mengimpor ${importedTeachers.length} data guru wali!`);
         };
@@ -1863,6 +1631,17 @@
           phone: newTeacher.phone || '-'
         };
         setSchoolData(prev => ({ ...prev, teachers: [...(prev.teachers || []), createdTeacher] }));
+        if (supabaseClient) {
+          supabaseClient.from('teachers').upsert({
+            school_id: DEFAULT_SCHOOL_UUID,
+            nip: createdTeacher.nip,
+            name: createdTeacher.name,
+            username: createdTeacher.username,
+            password_hash: createdTeacher.password,
+            class_name: createdTeacher.className,
+            phone: createdTeacher.phone
+          }, { onConflict: 'username' });
+        }
         setNewTeacher({ name: '', nip: '', username: '', password: '123', className: '5A', phone: '' });
         logActivity('Admin Sekolah', `Menambahkan guru wali: ${createdTeacher.name} (Kelas ${createdTeacher.className})`);
         showToast(`Guru Wali ${createdTeacher.name} berhasil ditambahkan!`);
@@ -1870,20 +1649,41 @@
 
       const handleLogoUpload = (e, field) => {
         const file = e.target.files?.[0];
-        if (!file || !file.type.startsWith('image/')) return;
+        if (!file) return;
+        if (!file.type.startsWith('image/')) {
+          showToast('File logo harus berupa gambar (PNG/JPG/SVG).', 'info');
+          return;
+        }
         const reader = new FileReader();
-        reader.onload = () => setSchoolForm(prev => ({ ...prev, [field]: reader.result }));
+        reader.onload = () => {
+          setSchoolForm(prev => ({ ...prev, [field]: reader.result }));
+        };
         reader.readAsDataURL(file);
       };
 
-      const handleSaveSchoolProfile = (e) => {
+      const handleSaveSchoolProfile = async (e) => {
         e.preventDefault();
         setSchoolData(prev => ({ ...prev, ...schoolForm }));
+        if (supabaseClient) {
+          await supabaseClient.from('schools').upsert({
+            id: DEFAULT_SCHOOL_UUID,
+            school_name: schoolForm.schoolName,
+            department_name: schoolForm.departmentName,
+            school_address: schoolForm.schoolAddress,
+            academic_year: schoolForm.academicYear,
+            semester: schoolForm.semester,
+            principal_name: schoolForm.principalName,
+            principal_nip: schoolForm.principalNip,
+            dinas_logo_url: schoolForm.dinasLogoUrl,
+            school_logo_url: schoolForm.schoolLogoUrl,
+            updated_at: new Date().toISOString()
+          });
+        }
         logActivity('Admin Sekolah', `Memperbarui Kop Sekolah, TP ${schoolForm.academicYear}, & Kepala Sekolah (${schoolForm.principalName})`);
         showToast('Identitas Kop Sekolah, Tahun Pelajaran, dan Data Kepala Sekolah berhasil disimpan!');
       };
 
-      const handleAddStudent = (e) => {
+      const handleAddStudent = async (e) => {
         e.preventDefault();
         if (!newStudent.name || !newStudent.nisn) return;
         const created = {
@@ -1901,6 +1701,22 @@
           badges: ['Bintang Pagi']
         };
         setStudents(prev => [...prev, created]);
+        if (supabaseClient) {
+          await supabaseClient.from('students').upsert({
+            school_id: DEFAULT_SCHOOL_UUID,
+            nisn: created.nisn,
+            name: created.name,
+            password_hash: created.password,
+            class_name: created.className,
+            avatar: created.avatar,
+            religion: created.religion,
+            points: created.points,
+            streak: created.streak,
+            badges: created.badges,
+            parent_name: created.parentName,
+            parent_password_hash: created.parentPassword
+          }, { onConflict: 'nisn' });
+        }
         setNewStudent({ name: '', nisn: '', password: '123', className: '5A', religion: 'Islam', parentName: '' });
         logActivity('Admin Sekolah', `Menambahkan siswa baru: ${created.name}`);
         showToast(`Siswa ${created.name} berhasil ditambahkan ke kelas ${created.className}!`);
@@ -1936,6 +1752,18 @@
                 </p>
               </div>
             </div>
+            <button
+              type="button"
+              onClick={onOpenSupabaseModal}
+              className={`px-4 py-2.5 rounded-2xl text-xs font-extrabold flex items-center gap-2 border transition-all ${
+                supabaseStatus === 'connected'
+                  ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200 hover:bg-emerald-500/30'
+                  : 'bg-amber-400 text-slate-900 border-amber-300 hover:bg-amber-500'
+              }`}
+            >
+              <Icon name="database" className="w-4 h-4" />
+              <span>{supabaseStatus === 'connected' ? '🟢 Supabase Terhubung' : 'Hubungkan Supabase'}</span>
+            </button>
           </div>
 
           {/* PENGATURAN KOP SEKOLAH, LOGO LAPORAN, TAHUN PELAJARAN, KEPALA SEKOLAH & NIP */}
@@ -2138,6 +1966,12 @@
     // ============================================================================
 
     function App() {
+      const [supabaseConfig, setSupabaseConfig] = useState(getStoredSupabaseConfig);
+      const [showSupabaseModal, setShowSupabaseModal] = useState(false);
+      const [supabaseStatus, setSupabaseStatus] = useState('local');
+
+      const supabaseClient = useMemo(() => createSupabaseClientSafe(supabaseConfig), [supabaseConfig]);
+
       const [authUser, setAuthUser] = useState(null);
       const [activeTab, setActiveTab] = useState('dashboard');
       const [selectedDate, setSelectedDate] = useState(TODAY_STR);
@@ -2157,6 +1991,104 @@
       const showToast = (msg, type = 'success') => {
         setToastMessage({ msg, type });
         setTimeout(() => setToastMessage(null), 3500);
+      };
+
+      // Sinkronisasi awal data dari Supabase saat Project URL & anon public key valid
+      useEffect(() => {
+        let cancelled = false;
+        async function loadFromSupabase() {
+          if (!supabaseClient) {
+            setSupabaseStatus('local');
+            return;
+          }
+          try {
+            const [schoolRes, teachersRes, studentsRes, journalsRes] = await Promise.all([
+              supabaseClient.from('schools').select('*').limit(1).maybeSingle(),
+              supabaseClient.from('teachers').select('*'),
+              supabaseClient.from('students').select('*'),
+              supabaseClient.from('daily_journals').select('*')
+            ]);
+
+            if (cancelled) return;
+            if (schoolRes.error && studentsRes.error) {
+              setSupabaseStatus('local');
+              showToast('Gagal memuat dari Supabase. Pastikan SQL Schema sudah dijalankan.', 'info');
+              return;
+            }
+
+            setSupabaseStatus('connected');
+
+            if (schoolRes.data) {
+              setSchoolData(prev => ({
+                ...prev,
+                schoolName: schoolRes.data.school_name || prev.schoolName,
+                departmentName: schoolRes.data.department_name || prev.departmentName,
+                schoolAddress: schoolRes.data.school_address || prev.schoolAddress,
+                academicYear: schoolRes.data.academic_year || prev.academicYear,
+                semester: schoolRes.data.semester || prev.semester,
+                principalName: schoolRes.data.principal_name || prev.principalName,
+                principalNip: schoolRes.data.principal_nip || prev.principalNip,
+                dinasLogoUrl: schoolRes.data.dinas_logo_url || '',
+                schoolLogoUrl: schoolRes.data.school_logo_url || '',
+                teachers: teachersRes.data && teachersRes.data.length > 0
+                  ? teachersRes.data.map(t => ({
+                      id: t.id,
+                      name: t.name,
+                      nip: t.nip,
+                      username: t.username,
+                      password: t.password_hash,
+                      className: t.class_name,
+                      phone: t.phone || ''
+                    }))
+                  : prev.teachers
+              }));
+            }
+
+            if (studentsRes.data && studentsRes.data.length > 0) {
+              setStudents(studentsRes.data.map(s => ({
+                id: s.id,
+                name: s.name,
+                nisn: s.nisn,
+                password: s.password_hash,
+                className: s.class_name,
+                avatar: s.avatar || '👦🏽',
+                religion: s.religion || 'Islam',
+                points: s.points || 0,
+                streak: s.streak || 0,
+                parentName: s.parent_name || 'Orang Tua',
+                parentPassword: s.parent_password_hash || '123',
+                badges: Array.isArray(s.badges) ? s.badges : []
+              })));
+            }
+
+            if (journalsRes.data && journalsRes.data.length > 0) {
+              const mapped = {};
+              journalsRes.data.forEach(j => {
+                mapped[`${j.student_id}_${j.journal_date}`] = {
+                  id: j.id,
+                  studentId: j.student_id,
+                  date: j.journal_date,
+                  verified: Boolean(j.verified),
+                  teacherComment: j.teacher_comment || '',
+                  parentAppreciation: j.parent_appreciation || '',
+                  habits: j.habits || {}
+                };
+              });
+              setJournals(prev => ({ ...prev, ...mapped }));
+            }
+          } catch (err) {
+            if (!cancelled) setSupabaseStatus('local');
+          }
+        }
+        loadFromSupabase();
+        return () => { cancelled = true; };
+      }, [supabaseClient]);
+
+      const handleSaveSupabaseConfig = (newCfg) => {
+        localStorage.setItem('7kaih_supabase_cfg', JSON.stringify(newCfg));
+        setSupabaseConfig(newCfg);
+        setShowSupabaseModal(false);
+        showToast('Konfigurasi Supabase disimpan! Menghubungkan ke database...');
       };
 
       const logActivity = (actor, action) => {
@@ -2188,19 +2120,22 @@
         };
       }, [journals, activeStudent.id, selectedDate]);
 
-      const completedCount = useMemo(() => HABITS_CONFIG.filter(h => currentJournal.habits?.[h.id]?.completed).length, [currentJournal]);
+      const completedCount = useMemo(() => {
+        return HABITS_CONFIG.filter(h => currentJournal.habits?.[h.id]?.completed).length;
+      }, [currentJournal]);
+
       const completionPercentage = Math.round((completedCount / 7) * 100);
 
       const studentLevel = useMemo(() => {
         const pts = activeStudent.points;
-        if (pts >= 1000) return { level: 5, title: 'Duta Anak Indonesia Hebat' };
-        if (pts >= 750) return { level: 4, title: 'Teladan Karakter' };
-        if (pts >= 500) return { level: 3, title: 'Bintang Kebiasaan Baik' };
-        if (pts >= 250) return { level: 2, title: 'Tunas Hebat' };
-        return { level: 1, title: 'Pejuang Kebiasaan' };
+        if (pts >= 1000) return { level: 5, title: 'Duta Anak Indonesia Hebat', nextPts: 1500 };
+        if (pts >= 750) return { level: 4, title: 'Teladan Karakter', nextPts: 1000 };
+        if (pts >= 500) return { level: 3, title: 'Bintang Kebiasaan Baik', nextPts: 750 };
+        if (pts >= 250) return { level: 2, title: 'Tunas Hebat', nextPts: 500 };
+        return { level: 1, title: 'Pejuang Kebiasaan', nextPts: 250 };
       }, [activeStudent.points]);
 
-      const handleSaveHabit = (habitId, formData) => {
+      const handleSaveHabit = async (habitId, formData) => {
         const key = `${activeStudent.id}_${selectedDate}`;
         const wasAlreadyCompleted = currentJournal.habits?.[habitId]?.completed;
         const habitMeta = HABITS_CONFIG.find(h => h.id === habitId);
@@ -2225,6 +2160,18 @@
 
         setJournals(prev => ({ ...prev, [key]: updatedJournal }));
 
+        if (supabaseClient && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(activeStudent.id)) {
+          await supabaseClient.from('daily_journals').upsert({
+            student_id: activeStudent.id,
+            journal_date: selectedDate,
+            verified: updatedJournal.verified,
+            teacher_comment: updatedJournal.teacherComment || '',
+            parent_appreciation: updatedJournal.parentAppreciation || '',
+            habits: updatedJournal.habits,
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'student_id,journal_date' });
+        }
+
         if (!wasAlreadyCompleted && habitMeta) {
           setStudents(prev => prev.map(s => {
             if (s.id !== activeStudent.id) return s;
@@ -2232,7 +2179,11 @@
             if (!newBadges.includes(habitMeta.badgeName)) newBadges.push(habitMeta.badgeName);
             const totalDoneNow = HABITS_CONFIG.filter(h => updatedJournal.habits[h.id]?.completed).length;
             if (totalDoneNow === 7 && !newBadges.includes('Anak Indonesia Hebat')) newBadges.push('Anak Indonesia Hebat');
-            return { ...s, points: s.points + habitMeta.points, badges: newBadges };
+            const updatedPts = s.points + habitMeta.points;
+            if (supabaseClient && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(s.id)) {
+              supabaseClient.from('students').update({ points: updatedPts, badges: newBadges }).eq('id', s.id);
+            }
+            return { ...s, points: updatedPts, badges: newBadges };
           }));
           showToast(`[${autoEval.rating}] ${autoEval.comment} (+${habitMeta.points} Poin)`);
         } else {
@@ -2335,7 +2286,21 @@
                 <p className="text-sm font-medium">{toastMessage.msg}</p>
               </div>
             )}
-            <LoginScreen schoolData={schoolData} students={students} onLogin={handleLoginSubmit} />
+            <LoginScreen
+              schoolData={schoolData}
+              students={students}
+              onLogin={handleLoginSubmit}
+              supabaseStatus={supabaseStatus}
+              onOpenSupabaseModal={() => setShowSupabaseModal(true)}
+            />
+            {showSupabaseModal && (
+              <SupabaseConfigModal
+                config={supabaseConfig}
+                status={supabaseStatus}
+                onSave={handleSaveSupabaseConfig}
+                onClose={() => setShowSupabaseModal(false)}
+              />
+            )}
           </>
         );
       }
@@ -2665,19 +2630,31 @@
                   journals={journals}
                   selectedDate={selectedDate}
                   setSelectedDate={setSelectedDate}
-                  onVerifyJournal={(studentId) => {
+                  onVerifyJournal={async (studentId) => {
                     const key = `${studentId}_${selectedDate}`;
                     if (!journals[key]) {
                       showToast('Siswa belum mengisi jurnal pada tanggal ini.', 'info');
                       return;
                     }
-                    setJournals(prev => ({ ...prev, [key]: { ...prev[key], verified: !prev[key].verified } }));
+                    const nextVal = !journals[key].verified;
+                    setJournals(prev => ({ ...prev, [key]: { ...prev[key], verified: nextVal } }));
+                    if (supabaseClient && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(studentId)) {
+                      await supabaseClient.from('daily_journals').update({ verified: nextVal }).eq('student_id', studentId).eq('journal_date', selectedDate);
+                    }
                     showToast('Status verifikasi jurnal diperbarui!');
                   }}
-                  onSaveComment={(studentId, comment) => {
+                  onSaveComment={async (studentId, comment) => {
                     const key = `${studentId}_${selectedDate}`;
                     const existing = journals[key] || { id: `jrn-${studentId}-${selectedDate}`, studentId, date: selectedDate, verified: false, habits: {} };
                     setJournals(prev => ({ ...prev, [key]: { ...existing, teacherComment: comment } }));
+                    if (supabaseClient && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(studentId)) {
+                      await supabaseClient.from('daily_journals').upsert({
+                        student_id: studentId,
+                        journal_date: selectedDate,
+                        teacher_comment: comment,
+                        habits: existing.habits || {}
+                      }, { onConflict: 'student_id,journal_date' });
+                    }
                     showToast('Komentar motivasi guru terkirim ke siswa & orang tua!');
                   }}
                   showToast={showToast}
@@ -2690,10 +2667,18 @@
                   journal={journals[`${activeStudent.id}_${selectedDate}`] || currentJournal}
                   selectedDate={selectedDate}
                   setSelectedDate={setSelectedDate}
-                  onSendAppreciation={(msg) => {
+                  onSendAppreciation={async (msg) => {
                     const key = `${activeStudent.id}_${selectedDate}`;
                     const existing = journals[key] || currentJournal;
                     setJournals(prev => ({ ...prev, [key]: { ...existing, parentAppreciation: msg } }));
+                    if (supabaseClient && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(activeStudent.id)) {
+                      await supabaseClient.from('daily_journals').upsert({
+                        student_id: activeStudent.id,
+                        journal_date: selectedDate,
+                        parent_appreciation: msg,
+                        habits: existing.habits || {}
+                      }, { onConflict: 'student_id,journal_date' });
+                    }
                     showToast('Apresiasi & catatan pendampingan berhasil dikirim ke ananda!');
                   }}
                 />
@@ -2710,6 +2695,9 @@
                   auditLogs={auditLogs}
                   logActivity={logActivity}
                   showToast={showToast}
+                  supabaseClient={supabaseClient}
+                  supabaseStatus={supabaseStatus}
+                  onOpenSupabaseModal={() => setShowSupabaseModal(true)}
                 />
               )}
             </main>
@@ -2727,6 +2715,15 @@
 
           {showCertificateModal && (
             <CertificateModal student={activeStudent} schoolData={schoolData} onClose={() => setShowCertificateModal(false)} />
+          )}
+
+          {showSupabaseModal && (
+            <SupabaseConfigModal
+              config={supabaseConfig}
+              status={supabaseStatus}
+              onSave={handleSaveSupabaseConfig}
+              onClose={() => setShowSupabaseModal(false)}
+            />
           )}
         </div>
       );
