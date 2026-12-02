@@ -544,7 +544,8 @@
         settings: <><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></>,
         message: <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>,
         thumbsUp: <><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2h0a3.13 3.13 0 0 1 3 3.88Z"/></>,
-        database: <><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></>
+        database: <><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></>,
+        trash: <><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></>
       };
 
       return (
@@ -1471,6 +1472,8 @@
       const [newAnnouncement, setNewAnnouncement] = useState({ title: '', content: '' });
       const [newStudent, setNewStudent] = useState({ name: '', nisn: '', password: '123', className: '5A', religion: 'Islam', parentName: '' });
       const [newTeacher, setNewTeacher] = useState({ name: '', nip: '', username: '', password: '123', className: '5A', phone: '' });
+      const [selectedDeleteClass, setSelectedDeleteClass] = useState('');
+      const [confirmDeleteModal, setConfirmDeleteModal] = useState(null);
       const [schoolForm, setSchoolForm] = useState({
         schoolName: schoolData.schoolName,
         departmentName: schoolData.departmentName,
@@ -1487,7 +1490,9 @@
         const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
         if (lines.length < 2) return [];
         const delimiter = lines[0].includes(';') ? ';' : ',';
-        return lines.slice(1).map(line => line.split(delimiter).map(cell => cell.replace(/^"|"$/g, '').trim()));
+        return lines.slice(1).map(line =>
+          line.split(delimiter).map(cell => cell.replace(/^"|"$/g, '').trim())
+        );
       };
 
       const handleDownloadStudentTemplate = () => {
@@ -1514,45 +1519,34 @@
         const reader = new FileReader();
         reader.onload = (evt) => {
           const rows = parseSpreadsheetRows(String(evt.target?.result || ''));
-          const imported = rows.filter(cols => cols[0] && cols[1]).map((cols, idx) => ({
-            id: `std-imp-${Date.now()}-${idx}`,
-            nisn: cols[0],
-            name: cols[1],
-            className: cols[2] || '5A',
-            religion: cols[3] || 'Islam',
-            parentName: cols[4] || 'Orang Tua Wali',
-            password: cols[5] || '123',
-            parentPassword: '123',
-            avatar: idx % 2 === 0 ? '👧🏽' : '👦🏽',
-            points: 100,
-            streak: 1,
-            badges: ['Bintang Pagi']
-          }));
-          if (imported.length === 0) {
+          if (rows.length === 0) {
             showToast('File kosong atau format tidak sesuai template.', 'info');
             return;
           }
-          setStudents(prev => [...prev, ...imported]);
-          if (supabaseClient) {
-            supabaseClient.from('students').upsert(
-              imported.map(s => ({
-                school_id: DEFAULT_SCHOOL_UUID,
-                nisn: s.nisn,
-                name: s.name,
-                password_hash: s.password,
-                class_name: s.className,
-                avatar: s.avatar,
-                religion: s.religion,
-                points: s.points,
-                streak: s.streak,
-                badges: s.badges,
-                parent_name: s.parentName,
-                parent_password_hash: s.parentPassword
-              })),
-              { onConflict: 'nisn' }
-            );
+          const imported = rows
+            .filter(cols => cols[0] && cols[1])
+            .map((cols, idx) => ({
+              id: `std-imp-${Date.now()}-${idx}`,
+              nisn: cols[0],
+              name: cols[1],
+              className: cols[2] || '5A',
+              religion: cols[3] || 'Islam',
+              parentName: cols[4] || 'Orang Tua Wali',
+              password: cols[5] || '123',
+              parentPassword: '123',
+              avatar: idx % 2 === 0 ? '👧🏽' : '👦🏽',
+              points: 100,
+              streak: 1,
+              badges: ['Bintang Pagi']
+            }));
+
+          if (imported.length === 0) {
+            showToast('Tidak ada baris siswa valid yang ditemukan.', 'info');
+            return;
           }
-          logActivity('Admin Sekolah', `Mengimpor ${imported.length} data siswa dari file Excel/CSV`);
+
+          setStudents(prev => [...prev, ...imported]);
+          logActivity('Admin Sekolah', `Mengimpor ${imported.length} data siswa dari file Excel/CSV (${file.name})`);
           showToast(`Berhasil mengimpor ${imported.length} data siswa!`);
         };
         reader.readAsText(file);
@@ -1583,35 +1577,32 @@
         const reader = new FileReader();
         reader.onload = (evt) => {
           const rows = parseSpreadsheetRows(String(evt.target?.result || ''));
-          const importedTeachers = rows.filter(cols => cols[1]).map((cols, idx) => ({
-            id: `tch-imp-${Date.now()}-${idx}`,
-            nip: cols[0] || '-',
-            name: cols[1],
-            className: cols[2] || '5A',
-            phone: cols[3] || '-',
-            username: cols[4] || `guru${(cols[2] || '5a').toLowerCase()}`,
-            password: cols[5] || '123'
-          }));
-          if (importedTeachers.length === 0) {
+          if (rows.length === 0) {
             showToast('File kosong atau format tidak sesuai template.', 'info');
             return;
           }
-          setSchoolData(prev => ({ ...prev, teachers: [...(prev.teachers || []), ...importedTeachers] }));
-          if (supabaseClient) {
-            supabaseClient.from('teachers').upsert(
-              importedTeachers.map(t => ({
-                school_id: DEFAULT_SCHOOL_UUID,
-                nip: t.nip,
-                name: t.name,
-                username: t.username,
-                password_hash: t.password,
-                class_name: t.className,
-                phone: t.phone
-              })),
-              { onConflict: 'username' }
-            );
+          const importedTeachers = rows
+            .filter(cols => cols[1])
+            .map((cols, idx) => ({
+              id: `tch-imp-${Date.now()}-${idx}`,
+              nip: cols[0] || '-',
+              name: cols[1],
+              className: cols[2] || '5A',
+              phone: cols[3] || '-',
+              username: cols[4] || `guru${(cols[2] || '5a').toLowerCase()}`,
+              password: cols[5] || '123'
+            }));
+
+          if (importedTeachers.length === 0) {
+            showToast('Tidak ada baris guru wali valid yang ditemukan.', 'info');
+            return;
           }
-          logActivity('Admin Sekolah', `Mengimpor ${importedTeachers.length} data guru wali dari file Excel/CSV`);
+
+          setSchoolData(prev => ({
+            ...prev,
+            teachers: [...(prev.teachers || []), ...importedTeachers]
+          }));
+          logActivity('Admin Sekolah', `Mengimpor ${importedTeachers.length} data guru wali dari file Excel/CSV (${file.name})`);
           showToast(`Berhasil mengimpor ${importedTeachers.length} data guru wali!`);
         };
         reader.readAsText(file);
@@ -1630,18 +1621,10 @@
           className: newTeacher.className || '5A',
           phone: newTeacher.phone || '-'
         };
-        setSchoolData(prev => ({ ...prev, teachers: [...(prev.teachers || []), createdTeacher] }));
-        if (supabaseClient) {
-          supabaseClient.from('teachers').upsert({
-            school_id: DEFAULT_SCHOOL_UUID,
-            nip: createdTeacher.nip,
-            name: createdTeacher.name,
-            username: createdTeacher.username,
-            password_hash: createdTeacher.password,
-            class_name: createdTeacher.className,
-            phone: createdTeacher.phone
-          }, { onConflict: 'username' });
-        }
+        setSchoolData(prev => ({
+          ...prev,
+          teachers: [...(prev.teachers || []), createdTeacher]
+        }));
         setNewTeacher({ name: '', nip: '', username: '', password: '123', className: '5A', phone: '' });
         logActivity('Admin Sekolah', `Menambahkan guru wali: ${createdTeacher.name} (Kelas ${createdTeacher.className})`);
         showToast(`Guru Wali ${createdTeacher.name} berhasil ditambahkan!`);
@@ -1661,29 +1644,32 @@
         reader.readAsDataURL(file);
       };
 
-      const handleSaveSchoolProfile = async (e) => {
+      const handleSaveSchoolProfile = (e) => {
         e.preventDefault();
-        setSchoolData(prev => ({ ...prev, ...schoolForm }));
-        if (supabaseClient) {
-          await supabaseClient.from('schools').upsert({
-            id: DEFAULT_SCHOOL_UUID,
-            school_name: schoolForm.schoolName,
-            department_name: schoolForm.departmentName,
-            school_address: schoolForm.schoolAddress,
-            academic_year: schoolForm.academicYear,
-            semester: schoolForm.semester,
-            principal_name: schoolForm.principalName,
-            principal_nip: schoolForm.principalNip,
-            dinas_logo_url: schoolForm.dinasLogoUrl,
-            school_logo_url: schoolForm.schoolLogoUrl,
-            updated_at: new Date().toISOString()
-          });
-        }
+        setSchoolData(prev => ({
+          ...prev,
+          ...schoolForm
+        }));
         logActivity('Admin Sekolah', `Memperbarui Kop Sekolah, TP ${schoolForm.academicYear}, & Kepala Sekolah (${schoolForm.principalName})`);
         showToast('Identitas Kop Sekolah, Tahun Pelajaran, dan Data Kepala Sekolah berhasil disimpan!');
       };
 
-      const handleAddStudent = async (e) => {
+      const handleAddAnnouncement = (e) => {
+        e.preventDefault();
+        if (!newAnnouncement.title) return;
+        setSchoolData(prev => ({
+          ...prev,
+          announcements: [
+            { id: Date.now(), title: newAnnouncement.title, content: newAnnouncement.content, date: TODAY_STR, author: 'Admin Sekolah' },
+            ...(prev.announcements || [])
+          ]
+        }));
+        setNewAnnouncement({ title: '', content: '' });
+        logActivity('Admin Sekolah', `Menerbitkan pengumuman: ${newAnnouncement.title}`);
+        showToast('Pengumuman sekolah berhasil dipublikasikan!');
+      };
+
+      const handleAddStudent = (e) => {
         e.preventDefault();
         if (!newStudent.name || !newStudent.nisn) return;
         const created = {
@@ -1701,29 +1687,64 @@
           badges: ['Bintang Pagi']
         };
         setStudents(prev => [...prev, created]);
-        if (supabaseClient) {
-          await supabaseClient.from('students').upsert({
-            school_id: DEFAULT_SCHOOL_UUID,
-            nisn: created.nisn,
-            name: created.name,
-            password_hash: created.password,
-            class_name: created.className,
-            avatar: created.avatar,
-            religion: created.religion,
-            points: created.points,
-            streak: created.streak,
-            badges: created.badges,
-            parent_name: created.parentName,
-            parent_password_hash: created.parentPassword
-          }, { onConflict: 'nisn' });
-        }
         setNewStudent({ name: '', nisn: '', password: '123', className: '5A', religion: 'Islam', parentName: '' });
         logActivity('Admin Sekolah', `Menambahkan siswa baru: ${created.name}`);
         showToast(`Siswa ${created.name} berhasil ditambahkan ke kelas ${created.className}!`);
       };
 
+      const availableClasses = useMemo(() => {
+        const setCls = new Set(students.map(s => s.className).filter(Boolean));
+        return Array.from(setCls).sort();
+      }, [students]);
+
+      const executeConfirmedDelete = async () => {
+        if (!confirmDeleteModal) return;
+        const { type, targetId, targetLabel } = confirmDeleteModal;
+
+        if (type === 'single_student') {
+          setStudents(prev => prev.filter(s => s.id !== targetId));
+          if (supabaseClient) {
+            await supabaseClient.from('students').delete().eq('nisn', confirmDeleteModal.nisn);
+          }
+          logActivity('Admin Sekolah', `Menghapus siswa: ${targetLabel}`);
+          showToast(`Siswa ${targetLabel} berhasil dihapus!`);
+        } else if (type === 'class_students') {
+          const countDeleted = students.filter(s => s.className === targetId).length;
+          setStudents(prev => prev.filter(s => s.className !== targetId));
+          if (supabaseClient) {
+            await supabaseClient.from('students').delete().eq('class_name', targetId);
+          }
+          setSelectedDeleteClass('');
+          logActivity('Admin Sekolah', `Menghapus seluruh siswa kelas ${targetId} (${countDeleted} siswa)`);
+          showToast(`Seluruh siswa kelas ${targetId} (${countDeleted} siswa) berhasil dihapus!`);
+        } else if (type === 'single_teacher') {
+          setSchoolData(prev => ({
+            ...prev,
+            teachers: (prev.teachers || []).filter(t => t.id !== targetId)
+          }));
+          if (supabaseClient) {
+            await supabaseClient.from('teachers').delete().eq('username', confirmDeleteModal.username);
+          }
+          logActivity('Admin Sekolah', `Menghapus isian wali kelas: ${targetLabel}`);
+          showToast(`Data wali kelas ${targetLabel} berhasil dihapus!`);
+        } else if (type === 'all_teachers') {
+          const countTch = (schoolData.teachers || []).length;
+          setSchoolData(prev => ({ ...prev, teachers: [] }));
+          if (supabaseClient) {
+            await supabaseClient.from('teachers').delete().neq('username', '');
+          }
+          logActivity('Admin Sekolah', `Menghapus seluruh isian wali kelas (${countTch} data)`);
+          showToast(`Seluruh isian data wali kelas (${countTch} data) berhasil dihapus!`);
+        }
+
+        setConfirmDeleteModal(null);
+      };
+
       if (activeTab === 'laporan_bulanan') {
-        const primaryTeacher = (schoolData.teachers || [])[0] || { name: 'Koordinator Karakter Sekolah', nip: '-' };
+        const primaryTeacher = (schoolData.teachers || [])[0] || {
+          name: 'Koordinator Karakter Sekolah',
+          nip: '-'
+        };
         return (
           <MonthlyHabitReportSection
             schoolData={schoolData}
@@ -1741,7 +1762,9 @@
         <div className="space-y-6">
           <div className="bg-slate-900 text-white rounded-3xl p-6 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-4">
-              <div className="bg-white p-2 rounded-2xl"><AppEmblemLogo className="w-12 h-12" /></div>
+              <div className="bg-white p-2 rounded-2xl">
+                <AppEmblemLogo className="w-12 h-12" />
+              </div>
               <div>
                 <span className="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-extrabold border border-emerald-500/30">
                   PANEL ADMINISTRATOR SEKOLAH
@@ -1752,51 +1775,91 @@
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={onOpenSupabaseModal}
-              className={`px-4 py-2.5 rounded-2xl text-xs font-extrabold flex items-center gap-2 border transition-all ${
-                supabaseStatus === 'connected'
-                  ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200 hover:bg-emerald-500/30'
-                  : 'bg-amber-400 text-slate-900 border-amber-300 hover:bg-amber-500'
-              }`}
-            >
-              <Icon name="database" className="w-4 h-4" />
-              <span>{supabaseStatus === 'connected' ? '🟢 Supabase Terhubung' : 'Hubungkan Supabase'}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={onOpenSupabaseModal}
+                className="bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold flex items-center gap-1.5"
+              >
+                <Icon name="database" className="w-3.5 h-3.5 text-emerald-400" />
+                <span>{supabaseStatus === 'connected' ? '🟢 Supabase Aktif' : '⚙️ Hubungkan Supabase'}</span>
+              </button>
+              <select
+                value={schoolData.semester}
+                onChange={(e) => {
+                  setSchoolData({ ...schoolData, semester: e.target.value });
+                  setSchoolForm(prev => ({ ...prev, semester: e.target.value }));
+                  showToast(`Semester diubah ke ${e.target.value}`);
+                }}
+                className="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold"
+              >
+                <option value="Ganjil">Semester Ganjil</option>
+                <option value="Genap">Semester Genap</option>
+              </select>
+            </div>
           </div>
 
-          {/* PENGATURAN KOP SEKOLAH, LOGO LAPORAN, TAHUN PELAJARAN, KEPALA SEKOLAH & NIP */}
           <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-5">
-            <div className="border-b border-slate-100 pb-4">
-              <h3 className="text-lg font-extrabold text-slate-800 flex items-center gap-2">
-                <Icon name="school" className="w-5 h-5 text-emerald-600" /> Pengaturan Kop Surat Laporan, Logo & Kepala Sekolah
-              </h3>
-              <p className="text-xs text-slate-500">Isi manual Tahun Pelajaran, Nama Kepala Sekolah, NIP, dan unggah Logo Sekolah/Dinas untuk seluruh dokumen laporan.</p>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
+              <div>
+                <h3 className="text-lg font-extrabold text-slate-800 flex items-center gap-2">
+                  <Icon name="school" className="w-5 h-5 text-emerald-600" /> Pengaturan Kop Surat Laporan, Logo & Kepala Sekolah
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Isi manual Tahun Pelajaran, Nama Kepala Sekolah, NIP, dan unggah Logo Sekolah/Dinas untuk seluruh dokumen laporan & sertifikat.
+                </p>
+              </div>
             </div>
 
             <form onSubmit={handleSaveSchoolProfile} className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="space-y-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Instansi / Dinas Pendidikan (Kop Atas)</label>
-                  <textarea rows={2} value={schoolForm.departmentName} onChange={e => setSchoolForm({ ...schoolForm, departmentName: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold" />
+                  <textarea
+                    rows={2}
+                    value={schoolForm.departmentName}
+                    onChange={e => setSchoolForm({ ...schoolForm, departmentName: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold"
+                  />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Nama Sekolah</label>
-                  <input type="text" required value={schoolForm.schoolName} onChange={e => setSchoolForm({ ...schoolForm, schoolName: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold" />
+                  <input
+                    type="text"
+                    required
+                    value={schoolForm.schoolName}
+                    onChange={e => setSchoolForm({ ...schoolForm, schoolName: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold"
+                  />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Alamat Lengkap Sekolah</label>
-                  <input type="text" value={schoolForm.schoolAddress} onChange={e => setSchoolForm({ ...schoolForm, schoolAddress: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+                  <input
+                    type="text"
+                    value={schoolForm.schoolAddress}
+                    onChange={e => setSchoolForm({ ...schoolForm, schoolAddress: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                  />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">Tahun Pelajaran (Manual)</label>
-                    <input type="text" required value={schoolForm.academicYear} onChange={e => setSchoolForm({ ...schoolForm, academicYear: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold" />
+                    <input
+                      type="text"
+                      required
+                      placeholder="Contoh: 2026/2027"
+                      value={schoolForm.academicYear}
+                      onChange={e => setSchoolForm({ ...schoolForm, academicYear: e.target.value })}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold"
+                    />
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">Semester</label>
-                    <select value={schoolForm.semester} onChange={e => setSchoolForm({ ...schoolForm, semester: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold">
+                    <select
+                      value={schoolForm.semester}
+                      onChange={e => setSchoolForm({ ...schoolForm, semester: e.target.value })}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold"
+                    >
                       <option value="Ganjil">Ganjil</option>
                       <option value="Genap">Genap</option>
                     </select>
@@ -1805,11 +1868,25 @@
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">Nama Kepala Sekolah (Manual)</label>
-                    <input type="text" required value={schoolForm.principalName} onChange={e => setSchoolForm({ ...schoolForm, principalName: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold" />
+                    <input
+                      type="text"
+                      required
+                      placeholder="Nama lengkap beserta gelar"
+                      value={schoolForm.principalName}
+                      onChange={e => setSchoolForm({ ...schoolForm, principalName: e.target.value })}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold"
+                    />
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">NIP Kepala Sekolah (Manual)</label>
-                    <input type="text" required value={schoolForm.principalNip} onChange={e => setSchoolForm({ ...schoolForm, principalNip: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono" />
+                    <input
+                      type="text"
+                      required
+                      placeholder="Contoh: 19680514 199403 1 007"
+                      value={schoolForm.principalNip}
+                      onChange={e => setSchoolForm({ ...schoolForm, principalNip: e.target.value })}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono"
+                    />
                   </div>
                 </div>
 
@@ -1849,7 +1926,25 @@
             </form>
           </div>
 
-          {/* MANAJEMEN DATA SISWA & GURU WALI (MANUAL + IMPOR EXCEL) */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
+              <p className="text-xs font-bold text-slate-400">Total Siswa Terdaftar</p>
+              <p className="text-2xl font-extrabold text-slate-800 mt-1">{students.length}</p>
+            </div>
+            <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
+              <p className="text-xs font-bold text-slate-400">Total Guru & Wali Kelas</p>
+              <p className="text-2xl font-extrabold text-slate-800 mt-1">{(schoolData.teachers || []).length} Guru</p>
+            </div>
+            <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
+              <p className="text-xs font-bold text-slate-400">Rombongan Belajar</p>
+              <p className="text-2xl font-extrabold text-slate-800 mt-1">{availableClasses.length} Kelas</p>
+            </div>
+            <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
+              <p className="text-xs font-bold text-slate-400">Jurnal Masuk Hari Ini</p>
+              <p className="text-2xl font-extrabold text-emerald-600 mt-1">{Object.keys(journals).length} Jurnal</p>
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
@@ -1876,26 +1971,83 @@
                 <div className="grid grid-cols-3 gap-3">
                   <input type="text" placeholder="Kelas (mis: 5A)" value={newStudent.className} onChange={e => setNewStudent({ ...newStudent, className: e.target.value })} className="rounded-xl border border-slate-200 px-3 py-2 text-xs" />
                   <select value={newStudent.religion} onChange={e => setNewStudent({ ...newStudent, religion: e.target.value })} className="rounded-xl border border-slate-200 px-3 py-2 text-xs">
-                    <option>Islam</option><option>Kristen</option><option>Katolik</option><option>Hindu</option><option>Buddha</option><option>Khonghucu</option>
+                    <option>Islam</option>
+                    <option>Kristen</option>
+                    <option>Katolik</option>
+                    <option>Hindu</option>
+                    <option>Buddha</option>
+                    <option>Khonghucu</option>
                   </select>
                   <input type="text" placeholder="Nama Orang Tua" value={newStudent.parentName} onChange={e => setNewStudent({ ...newStudent, parentName: e.target.value })} className="rounded-xl border border-slate-200 px-3 py-2 text-xs" />
                 </div>
-                <input type="text" required placeholder="Password Login Murid (default: 123)" value={newStudent.password} onChange={e => setNewStudent({ ...newStudent, password: e.target.value })} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" />
+                <div>
+                  <input type="text" required placeholder="Password Login Murid (default: 123)" value={newStudent.password} onChange={e => setNewStudent({ ...newStudent, password: e.target.value })} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" />
+                </div>
                 <button type="submit" className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">
                   + Simpan Siswa & Hubungkan Orang Tua
                 </button>
               </form>
 
-              <div className="pt-2 border-t border-slate-100 max-h-40 overflow-y-auto space-y-1.5">
-                {students.map(st => (
-                  <div key={st.id} className="flex items-center justify-between text-xs px-3 py-2 rounded-xl bg-slate-50">
-                    <div>
-                      <span className="font-extrabold text-slate-800">{st.name}</span>
-                      <span className="text-slate-500 ml-2">(NISN: {st.nisn} • Pass: {st.password} • Kelas {st.className})</span>
-                    </div>
-                    <span className="text-[11px] font-semibold text-emerald-700">{st.parentName}</span>
+              {availableClasses.length > 0 && (
+                <div className="p-3 rounded-2xl bg-rose-50/70 border border-rose-200 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-extrabold text-rose-800">Hapus Per Kelas:</span>
+                    <select
+                      value={selectedDeleteClass}
+                      onChange={e => setSelectedDeleteClass(e.target.value)}
+                      className="rounded-xl border border-rose-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700"
+                    >
+                      <option value="">-- Pilih Kelas --</option>
+                      {availableClasses.map(cls => (
+                        <option key={cls} value={cls}>
+                          Kelas {cls} ({students.filter(s => s.className === cls).length} siswa)
+                        </option>
+                      ))}
+                    </select>
                   </div>
-                ))}
+                  <button
+                    type="button"
+                    disabled={!selectedDeleteClass}
+                    onClick={() => setConfirmDeleteModal({
+                      type: 'class_students',
+                      targetId: selectedDeleteClass,
+                      targetLabel: `Seluruh Siswa Kelas ${selectedDeleteClass} (${students.filter(s => s.className === selectedDeleteClass).length} siswa)`
+                    })}
+                    className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-[11px] font-extrabold flex items-center gap-1"
+                  >
+                    <Icon name="trash" className="w-3.5 h-3.5" /> Hapus Siswa Kelas Ini
+                  </button>
+                </div>
+              )}
+
+              <div className="pt-2 border-t border-slate-100 max-h-48 overflow-y-auto space-y-1.5">
+                {students.length === 0 ? (
+                  <p className="text-xs text-slate-400 italic text-center py-3">Belum ada data siswa terdaftar.</p>
+                ) : (
+                  students.map(st => (
+                    <div key={st.id} className="flex items-center justify-between gap-2 text-xs px-3 py-2 rounded-xl bg-slate-50 border border-slate-100">
+                      <div className="min-w-0">
+                        <span className="font-extrabold text-slate-800">{st.name}</span>
+                        <span className="text-slate-500 block sm:inline sm:ml-2 text-[11px]">
+                          (NISN: {st.nisn} • Kelas {st.className} • Ortu: {st.parentName})
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteModal({
+                          type: 'single_student',
+                          targetId: st.id,
+                          nisn: st.nisn,
+                          targetLabel: `${st.name} (NISN: ${st.nisn} - Kelas ${st.className})`
+                        })}
+                        title="Hapus siswa ini"
+                        className="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-extrabold flex items-center gap-1 shrink-0"
+                      >
+                        <Icon name="trash" className="w-3.5 h-3.5" /> Hapus
+                      </button>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
 
@@ -1934,19 +2086,92 @@
                 </button>
               </form>
 
-              <div className="pt-2 border-t border-slate-100 max-h-40 overflow-y-auto space-y-1.5">
-                {(schoolData.teachers || []).map(tch => (
-                  <div key={tch.id} className="flex items-center justify-between text-xs px-3 py-2 rounded-xl bg-slate-50">
-                    <div>
-                      <span className="font-extrabold text-slate-800">{tch.name}</span>
-                      <span className="text-slate-500 block text-[11px]">NIP. {tch.nip} • User: {tch.username} • Pass: {tch.password}</span>
+              {(schoolData.teachers || []).length > 0 && (
+                <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-rose-50/70 border border-rose-200">
+                  <span className="text-[11px] font-extrabold text-rose-800">
+                    Total Terisi: {(schoolData.teachers || []).length} Guru Wali Kelas
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteModal({
+                      type: 'all_teachers',
+                      targetId: 'ALL',
+                      targetLabel: `Seluruh Isian Data Guru Wali Kelas (${(schoolData.teachers || []).length} guru)`
+                    })}
+                    className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold flex items-center gap-1"
+                  >
+                    <Icon name="trash" className="w-3.5 h-3.5" /> Hapus Semua Isian Wali
+                  </button>
+                </div>
+              )}
+
+              <div className="pt-2 border-t border-slate-100 max-h-48 overflow-y-auto space-y-1.5">
+                {(schoolData.teachers || []).length === 0 ? (
+                  <p className="text-xs text-slate-400 italic text-center py-3">Belum ada isian guru wali kelas.</p>
+                ) : (
+                  (schoolData.teachers || []).map(tch => (
+                    <div key={tch.id} className="flex items-center justify-between gap-2 text-xs px-3 py-2 rounded-xl bg-slate-50 border border-slate-100">
+                      <div className="min-w-0">
+                        <span className="font-extrabold text-slate-800">{tch.name}</span>
+                        <span className="text-slate-500 block text-[11px]">
+                          NIP. {tch.nip} • User: {tch.username} • Kelas {tch.className}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteModal({
+                          type: 'single_teacher',
+                          targetId: tch.id,
+                          username: tch.username,
+                          targetLabel: `${tch.name} (Wali Kelas ${tch.className})`
+                        })}
+                        title="Hapus isian wali kelas ini"
+                        className="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-extrabold flex items-center gap-1 shrink-0"
+                      >
+                        <Icon name="trash" className="w-3.5 h-3.5" /> Hapus
+                      </button>
                     </div>
-                    <span className="px-2.5 py-1 rounded-lg bg-sky-100 text-sky-800 font-extrabold text-[11px]">Wali Kelas {tch.className}</span>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             </div>
           </div>
+
+          {confirmDeleteModal && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 backdrop-blur-sm p-4">
+              <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+                <div className="flex items-center gap-3 text-rose-600">
+                  <div className="w-11 h-11 rounded-2xl bg-rose-100 flex items-center justify-center shrink-0">
+                    <Icon name="alertCircle" className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h4 className="text-base font-extrabold text-slate-900">Konfirmasi Penghapusan Data</h4>
+                    <p className="text-xs text-slate-500">Tindakan ini akan menghapus data dari daftar & database.</p>
+                  </div>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 font-semibold">
+                  Apakah Anda yakin ingin menghapus: <br />
+                  <strong className="text-sm block mt-1">{confirmDeleteModal.targetLabel}</strong>
+                </div>
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteModal(null)}
+                    className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={executeConfirmedDelete}
+                    className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm"
+                  >
+                    <Icon name="trash" className="w-4 h-4" /> Ya, Hapus Permanen
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           <MonthlyHabitReportSection
             schoolData={schoolData}
@@ -1957,150 +2182,85 @@
             teacherNip={(schoolData.teachers || [])[0]?.nip || '-'}
             showToast={showToast}
           />
+
+          <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm">
+            <div className="flex items-center gap-2 mb-3">
+              <Icon name="shield" className="w-5 h-5 text-emerald-600" />
+              <h3 className="text-base font-extrabold text-slate-800">Audit Log Aktivitas & Keamanan Sistem</h3>
+            </div>
+            <div className="space-y-2 max-h-48 overflow-y-auto">
+              {auditLogs.map(log => (
+                <div key={log.id} className="flex items-center justify-between text-xs p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                  <span><strong className="text-slate-700">{log.actor}</strong> — {log.action}</span>
+                  <span className="text-slate-400 font-mono">{log.time}</span>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       );
     }
 
     // ============================================================================
-    // KOMPONEN UTAMA APLIKASI
+    // KOMPONEN UTAMA APLIKASI (APP)
     // ============================================================================
 
     function App() {
-      const [supabaseConfig, setSupabaseConfig] = useState(getStoredSupabaseConfig);
-      const [showSupabaseModal, setShowSupabaseModal] = useState(false);
-      const [supabaseStatus, setSupabaseStatus] = useState('local');
-
-      const supabaseClient = useMemo(() => createSupabaseClientSafe(supabaseConfig), [supabaseConfig]);
-
       const [authUser, setAuthUser] = useState(null);
       const [activeTab, setActiveTab] = useState('dashboard');
       const [selectedDate, setSelectedDate] = useState(TODAY_STR);
       const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+      const [supabaseConfig, setSupabaseConfig] = useState(() => getStoredSupabaseConfig());
+      const [supabaseClient, setSupabaseClient] = useState(() => createSupabaseClientSafe(getStoredSupabaseConfig()));
+      const [supabaseStatus, setSupabaseStatus] = useState(() =>
+        createSupabaseClientSafe(getStoredSupabaseConfig()) ? 'connected' : 'disconnected'
+      );
+      const [showSupabaseModal, setShowSupabaseModal] = useState(false);
+
       const [students, setStudents] = useState(INITIAL_STUDENTS);
       const [journals, setJournals] = useState(INITIAL_JOURNALS);
       const [schoolData, setSchoolData] = useState(INITIAL_SCHOOL_DATA);
       const [auditLogs, setAuditLogs] = useState([
-        { id: 1, time: '07:15', actor: 'Bima Sakti (Siswa)', action: 'Menyimpan kebiasaan Bangun Tidur & Beribadah' }
+        { id: 1, time: '07:15', actor: 'Bima Sakti (Siswa)', action: 'Menyimpan kebiasaan Bangun Tidur & Beribadah' },
+        { id: 2, time: '08:30', actor: 'Ibu Ratna Sari (Guru 5A)', action: 'Memverifikasi jurnal harian Kirana Larasati' }
       ]);
 
       const [selectedHabitModal, setSelectedHabitModal] = useState(null);
       const [toastMessage, setToastMessage] = useState(null);
       const [showCertificateModal, setShowCertificateModal] = useState(false);
+      const [weeklyReflection, setWeeklyReflection] = useState(
+        "Minggu ini saya paling senang karena berhasil bangun pagi setiap hari dan membantu ibu menyiram tanaman."
+      );
 
       const showToast = (msg, type = 'success') => {
         setToastMessage({ msg, type });
         setTimeout(() => setToastMessage(null), 3500);
       };
 
-      // Sinkronisasi awal data dari Supabase saat Project URL & anon public key valid
-      useEffect(() => {
-        let cancelled = false;
-        async function loadFromSupabase() {
-          if (!supabaseClient) {
-            setSupabaseStatus('local');
-            return;
-          }
-          try {
-            const [schoolRes, teachersRes, studentsRes, journalsRes] = await Promise.all([
-              supabaseClient.from('schools').select('*').limit(1).maybeSingle(),
-              supabaseClient.from('teachers').select('*'),
-              supabaseClient.from('students').select('*'),
-              supabaseClient.from('daily_journals').select('*')
-            ]);
-
-            if (cancelled) return;
-            if (schoolRes.error && studentsRes.error) {
-              setSupabaseStatus('local');
-              showToast('Gagal memuat dari Supabase. Pastikan SQL Schema sudah dijalankan.', 'info');
-              return;
-            }
-
-            setSupabaseStatus('connected');
-
-            if (schoolRes.data) {
-              setSchoolData(prev => ({
-                ...prev,
-                schoolName: schoolRes.data.school_name || prev.schoolName,
-                departmentName: schoolRes.data.department_name || prev.departmentName,
-                schoolAddress: schoolRes.data.school_address || prev.schoolAddress,
-                academicYear: schoolRes.data.academic_year || prev.academicYear,
-                semester: schoolRes.data.semester || prev.semester,
-                principalName: schoolRes.data.principal_name || prev.principalName,
-                principalNip: schoolRes.data.principal_nip || prev.principalNip,
-                dinasLogoUrl: schoolRes.data.dinas_logo_url || '',
-                schoolLogoUrl: schoolRes.data.school_logo_url || '',
-                teachers: teachersRes.data && teachersRes.data.length > 0
-                  ? teachersRes.data.map(t => ({
-                      id: t.id,
-                      name: t.name,
-                      nip: t.nip,
-                      username: t.username,
-                      password: t.password_hash,
-                      className: t.class_name,
-                      phone: t.phone || ''
-                    }))
-                  : prev.teachers
-              }));
-            }
-
-            if (studentsRes.data && studentsRes.data.length > 0) {
-              setStudents(studentsRes.data.map(s => ({
-                id: s.id,
-                name: s.name,
-                nisn: s.nisn,
-                password: s.password_hash,
-                className: s.class_name,
-                avatar: s.avatar || '👦🏽',
-                religion: s.religion || 'Islam',
-                points: s.points || 0,
-                streak: s.streak || 0,
-                parentName: s.parent_name || 'Orang Tua',
-                parentPassword: s.parent_password_hash || '123',
-                badges: Array.isArray(s.badges) ? s.badges : []
-              })));
-            }
-
-            if (journalsRes.data && journalsRes.data.length > 0) {
-              const mapped = {};
-              journalsRes.data.forEach(j => {
-                mapped[`${j.student_id}_${j.journal_date}`] = {
-                  id: j.id,
-                  studentId: j.student_id,
-                  date: j.journal_date,
-                  verified: Boolean(j.verified),
-                  teacherComment: j.teacher_comment || '',
-                  parentAppreciation: j.parent_appreciation || '',
-                  habits: j.habits || {}
-                };
-              });
-              setJournals(prev => ({ ...prev, ...mapped }));
-            }
-          } catch (err) {
-            if (!cancelled) setSupabaseStatus('local');
-          }
-        }
-        loadFromSupabase();
-        return () => { cancelled = true; };
-      }, [supabaseClient]);
+      const logActivity = (actor, action) => {
+        const now = new Date();
+        const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        setAuditLogs(prev => [
+          { id: Date.now() + Math.random(), time: timeStr, actor, action },
+          ...prev.slice(0, 49)
+        ]);
+      };
 
       const handleSaveSupabaseConfig = (newCfg) => {
         localStorage.setItem('7kaih_supabase_cfg', JSON.stringify(newCfg));
         setSupabaseConfig(newCfg);
+        const client = createSupabaseClientSafe(newCfg);
+        setSupabaseClient(client);
+        setSupabaseStatus(client ? 'connected' : 'disconnected');
         setShowSupabaseModal(false);
-        showToast('Konfigurasi Supabase disimpan! Menghubungkan ke database...');
-      };
-
-      const logActivity = (actor, action) => {
-        const now = new Date();
-        const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-        setAuditLogs(prev => [{ id: Date.now() + Math.random(), time: timeStr, actor, action }, ...prev.slice(0, 49)]);
+        showToast(client ? 'Koneksi Supabase berhasil disimpan & diaktifkan!' : 'Konfigurasi Supabase diperbarui.', 'info');
       };
 
       const activeStudent = useMemo(() => {
-        if (authUser?.role === 'siswa') return students.find(s => s.id === authUser.id) || students[0];
-        if (authUser?.role === 'orang_tua') return students.find(s => s.id === authUser.studentId) || students[0];
-        return students[0];
+        if (authUser?.role === 'siswa') return students.find(s => s.id === authUser.id) || students[0] || INITIAL_STUDENTS[0];
+        if (authUser?.role === 'orang_tua') return students.find(s => s.id === authUser.studentId) || students[0] || INITIAL_STUDENTS[0];
+        return students[0] || INITIAL_STUDENTS[0];
       }, [students, authUser]);
 
       const currentJournal = useMemo(() => {
@@ -2127,7 +2287,7 @@
       const completionPercentage = Math.round((completedCount / 7) * 100);
 
       const studentLevel = useMemo(() => {
-        const pts = activeStudent.points;
+        const pts = activeStudent.points || 0;
         if (pts >= 1000) return { level: 5, title: 'Duta Anak Indonesia Hebat', nextPts: 1500 };
         if (pts >= 750) return { level: 4, title: 'Teladan Karakter', nextPts: 1000 };
         if (pts >= 500) return { level: 3, title: 'Bintang Kebiasaan Baik', nextPts: 750 };
@@ -2135,11 +2295,10 @@
         return { level: 1, title: 'Pejuang Kebiasaan', nextPts: 250 };
       }, [activeStudent.points]);
 
-      const handleSaveHabit = async (habitId, formData) => {
+      const handleSaveHabit = (habitId, formData) => {
         const key = `${activeStudent.id}_${selectedDate}`;
         const wasAlreadyCompleted = currentJournal.habits?.[habitId]?.completed;
         const habitMeta = HABITS_CONFIG.find(h => h.id === habitId);
-
         const now = new Date();
         const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
         const autoEval = evaluateHabitEntry(habitId, formData);
@@ -2160,31 +2319,17 @@
 
         setJournals(prev => ({ ...prev, [key]: updatedJournal }));
 
-        if (supabaseClient && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(activeStudent.id)) {
-          await supabaseClient.from('daily_journals').upsert({
-            student_id: activeStudent.id,
-            journal_date: selectedDate,
-            verified: updatedJournal.verified,
-            teacher_comment: updatedJournal.teacherComment || '',
-            parent_appreciation: updatedJournal.parentAppreciation || '',
-            habits: updatedJournal.habits,
-            updated_at: new Date().toISOString()
-          }, { onConflict: 'student_id,journal_date' });
-        }
-
         if (!wasAlreadyCompleted && habitMeta) {
-          setStudents(prev => prev.map(s => {
-            if (s.id !== activeStudent.id) return s;
-            const newBadges = [...s.badges];
-            if (!newBadges.includes(habitMeta.badgeName)) newBadges.push(habitMeta.badgeName);
-            const totalDoneNow = HABITS_CONFIG.filter(h => updatedJournal.habits[h.id]?.completed).length;
-            if (totalDoneNow === 7 && !newBadges.includes('Anak Indonesia Hebat')) newBadges.push('Anak Indonesia Hebat');
-            const updatedPts = s.points + habitMeta.points;
-            if (supabaseClient && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(s.id)) {
-              supabaseClient.from('students').update({ points: updatedPts, badges: newBadges }).eq('id', s.id);
-            }
-            return { ...s, points: updatedPts, badges: newBadges };
-          }));
+          setStudents(prev =>
+            prev.map(s => {
+              if (s.id !== activeStudent.id) return s;
+              const newBadges = [...(s.badges || [])];
+              if (!newBadges.includes(habitMeta.badgeName)) newBadges.push(habitMeta.badgeName);
+              const totalDoneNow = HABITS_CONFIG.filter(h => updatedJournal.habits[h.id]?.completed).length;
+              if (totalDoneNow === 7 && !newBadges.includes('Anak Indonesia Hebat')) newBadges.push('Anak Indonesia Hebat');
+              return { ...s, points: (s.points || 0) + habitMeta.points, badges: newBadges };
+            })
+          );
           showToast(`[${autoEval.rating}] ${autoEval.comment} (+${habitMeta.points} Poin)`);
         } else {
           showToast(`[${autoEval.rating}] ${autoEval.comment}`);
@@ -2199,10 +2344,13 @@
         const cleanPass = password.trim();
 
         if (role === 'siswa') {
-          const foundStudent = students.find(s => (s.nisn === cleanId || s.name.toLowerCase() === cleanId.toLowerCase()) && s.password === cleanPass);
+          const foundStudent = students.find(
+            s => (s.nisn === cleanId || s.name.toLowerCase() === cleanId.toLowerCase()) && s.password === cleanPass
+          );
           if (!foundStudent) return 'NISN atau Password siswa salah! Pastikan menggunakan akun pribadi Anda.';
           setAuthUser({ role: 'siswa', id: foundStudent.id, name: foundStudent.name, className: foundStudent.className });
           setActiveTab('dashboard');
+          logActivity(`${foundStudent.name} (Siswa)`, 'Berhasil masuk ke jurnal pribadi');
           showToast(`Selamat datang, ${foundStudent.name}!`);
           return null;
         }
@@ -2214,6 +2362,7 @@
           if (!foundTeacher) return 'NIP/Username atau Password Guru Wali Kelas salah!';
           setAuthUser({ role: 'guru', id: foundTeacher.id, name: foundTeacher.name, nip: foundTeacher.nip, className: foundTeacher.className });
           setActiveTab('dashboard');
+          logActivity(`${foundTeacher.name} (Wali Kelas ${foundTeacher.className})`, 'Berhasil masuk ke portal wali kelas');
           showToast(`Selamat datang, ${foundTeacher.name} (Wali Kelas ${foundTeacher.className})!`);
           return null;
         }
@@ -2223,6 +2372,7 @@
           if (!foundChild) return 'NISN Anak atau Password Orang Tua salah!';
           setAuthUser({ role: 'orang_tua', id: `prt-${foundChild.id}`, name: foundChild.parentName, studentId: foundChild.id, className: foundChild.className });
           setActiveTab('dashboard');
+          logActivity(`${foundChild.parentName} (Orang Tua)`, `Masuk memantau ananda ${foundChild.name}`);
           showToast(`Selamat datang, ${foundChild.parentName}!`);
           return null;
         }
@@ -2231,6 +2381,7 @@
           if (cleanId.toLowerCase() === 'admin' && cleanPass === 'admin123') {
             setAuthUser({ role: 'admin', id: 'admin-1', name: 'Administrator Sekolah' });
             setActiveTab('dashboard');
+            logActivity('Admin Sekolah', 'Berhasil masuk ke panel administrator');
             showToast('Selamat datang, Administrator Sekolah!');
             return null;
           }
@@ -2241,6 +2392,7 @@
       };
 
       const handleLogout = () => {
+        if (authUser) logActivity(authUser.name, 'Keluar dari sistem (Logout)');
         setAuthUser(null);
         setMobileMenuOpen(false);
         showToast('Anda telah keluar dari akun.', 'info');
@@ -2256,6 +2408,7 @@
               { id: 'jurnal', label: 'Isi 7 Kebiasaan', icon: 'checkCircle' },
               { id: 'kalender', label: 'Kalender Jurnal', icon: 'calendar' },
               { id: 'prestasi', label: 'Poin & Badge', icon: 'trophy' },
+              { id: 'refleksi', label: 'Refleksi & Cerita', icon: 'book' },
             ];
           case 'guru':
             return [
@@ -2269,7 +2422,7 @@
             ];
           case 'admin':
             return [
-              { id: 'dashboard', label: 'Ringkasan & Kop Sekolah', icon: 'school' },
+              { id: 'dashboard', label: 'Kelola Sekolah', icon: 'school' },
               { id: 'laporan_bulanan', label: 'Laporan 1 Bulan', icon: 'fileSpreadsheet' },
             ];
           default:
@@ -2282,7 +2435,9 @@
           <>
             {toastMessage && (
               <div className="fixed bottom-5 right-5 z-50 flex items-center gap-3 px-5 py-3.5 rounded-2xl shadow-xl bg-slate-900 text-white border border-slate-700">
-                <div className="w-8 h-8 rounded-full bg-emerald-500 flex items-center justify-center text-white shrink-0"><Icon name="check" /></div>
+                <div className="w-8 h-8 rounded-full bg-emerald-500 flex items-center justify-center text-white shrink-0">
+                  <Icon name="check" className="w-5 h-5" />
+                </div>
                 <p className="text-sm font-medium">{toastMessage.msg}</p>
               </div>
             )}
@@ -2309,7 +2464,9 @@
         <div className="min-h-screen bg-slate-50 text-slate-800">
           {toastMessage && (
             <div className="fixed bottom-5 right-5 z-50 flex items-center gap-3 px-5 py-3.5 rounded-2xl shadow-xl bg-slate-900 text-white border border-slate-700">
-              <div className="w-8 h-8 rounded-full bg-emerald-500 flex items-center justify-center text-white shrink-0"><Icon name="check" /></div>
+              <div className="w-8 h-8 rounded-full bg-emerald-500 flex items-center justify-center text-white shrink-0">
+                <Icon name="check" className="w-5 h-5" />
+              </div>
               <p className="text-sm font-medium">{toastMessage.msg}</p>
             </div>
           )}
@@ -2318,7 +2475,11 @@
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
               <div className="flex items-center justify-between h-16">
                 <div className="flex items-center gap-3">
-                  <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="lg:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                    className="lg:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100"
+                  >
                     <Icon name={mobileMenuOpen ? 'x' : 'menu'} className="w-6 h-6" />
                   </button>
                   <AppEmblemLogo className="w-11 h-11 shrink-0 drop-shadow-sm" />
@@ -2334,7 +2495,7 @@
 
                 <div className="flex items-center gap-2.5">
                   <div className="hidden sm:flex items-center gap-2 px-3.5 py-1.5 rounded-2xl bg-emerald-50 border border-emerald-200">
-                    <Icon name="lock" className="w-3.5 h-3.5 text-emerald-600" />
+                    <span className="text-emerald-600"><Icon name="lock" className="w-3.5 h-3.5" /></span>
                     <div className="text-left">
                       <p className="text-xs font-extrabold text-emerald-900 leading-none">{authUser.name}</p>
                       <p className="text-[10px] font-bold text-emerald-700 uppercase mt-0.5">
@@ -2345,7 +2506,11 @@
                       </p>
                     </div>
                   </div>
-                  <button onClick={handleLogout} className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold">
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold transition-all"
+                  >
                     <Icon name="logOut" />
                     <span>Keluar</span>
                   </button>
@@ -2358,6 +2523,7 @@
                 {navigationItems.map((item) => (
                   <button
                     key={item.id}
+                    type="button"
                     onClick={() => { setActiveTab(item.id); setMobileMenuOpen(false); }}
                     className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold ${
                       activeTab === item.id ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-50'
@@ -2384,6 +2550,7 @@
                   return (
                     <button
                       key={item.id}
+                      type="button"
                       onClick={() => setActiveTab(item.id)}
                       className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-bold transition-all ${
                         isActive
@@ -2400,13 +2567,25 @@
 
               <div className="bg-gradient-to-br from-amber-400 via-orange-400 to-amber-500 rounded-3xl p-5 text-white shadow-md">
                 <div className="flex items-center gap-3 mb-3">
-                  <div className="bg-white p-1.5 rounded-2xl shadow-sm"><AppEmblemLogo className="w-10 h-10" /></div>
-                  <span className="text-xs font-extrabold uppercase tracking-wider bg-white/20 px-2.5 py-1 rounded-lg">Gerakan 7KAIH</span>
+                  <div className="bg-white p-1.5 rounded-2xl shadow-sm">
+                    <AppEmblemLogo className="w-10 h-10" />
+                  </div>
+                  <span className="text-xs font-extrabold uppercase tracking-wider bg-white/20 px-2.5 py-1 rounded-lg">
+                    Gerakan 7KAIH
+                  </span>
                 </div>
-                <p className="font-extrabold text-sm leading-snug">"Bangun Kebiasaan Baik, Wujudkan Generasi Hebat!"</p>
+                <p className="font-extrabold text-sm leading-snug">
+                  "Bangun Kebiasaan Baik, Wujudkan Generasi Hebat!"
+                </p>
                 <div className="mt-4 pt-3 border-t border-white/25 text-xs font-medium space-y-1">
-                  <div className="flex justify-between"><span>Tahun Pelajaran</span><span className="font-extrabold">{schoolData.academicYear}</span></div>
-                  <div className="flex justify-between"><span>Semester</span><span className="font-extrabold">{schoolData.semester}</span></div>
+                  <div className="flex justify-between">
+                    <span>Tahun Pelajaran</span>
+                    <span className="font-extrabold">{schoolData.academicYear}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Semester</span>
+                    <span className="font-extrabold">{schoolData.semester}</span>
+                  </div>
                 </div>
               </div>
             </aside>
@@ -2416,14 +2595,20 @@
                 <div className="space-y-6">
                   <div className="flex flex-wrap items-center justify-between gap-3 bg-white px-4 py-3 rounded-2xl border border-slate-200 shadow-sm">
                     <div className="flex items-center gap-2 text-xs font-bold text-emerald-800">
-                      <Icon name="shield" className="w-4 h-4 text-emerald-600" />
+                      <span className="text-emerald-600"><Icon name="shield" /></span>
                       <span>
-                        Jurnal Pribadi: <strong>{activeStudent.avatar} {activeStudent.name}</strong> (Kelas {activeStudent.className})
+                        Jurnal Pribadi: <strong>{activeStudent.avatar} {activeStudent.name}</strong> (Kelas {activeStudent.className}) — Hanya dapat dibuka oleh Anda & Wali Kelas {activeStudent.className}
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-semibold text-slate-500">Tanggal Jurnal:</span>
-                      <input type="date" value={selectedDate} max={TODAY_STR} onChange={(e) => setSelectedDate(e.target.value)} className="text-xs font-bold bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200" />
+                      <input
+                        type="date"
+                        value={selectedDate}
+                        max={TODAY_STR}
+                        onChange={(e) => setSelectedDate(e.target.value)}
+                        className="text-xs font-bold bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200"
+                      />
                     </div>
                   </div>
 
@@ -2436,11 +2621,15 @@
                               <Icon name="sparkles" className="w-3.5 h-3.5" />
                               <span>{new Date(selectedDate).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span>
                             </div>
-                            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">Halo, {activeStudent.name}! {activeStudent.avatar}</h2>
-                            <p className="text-emerald-50 text-sm sm:text-base max-w-xl font-medium">"{DAILY_MOTIVATIONS[0]}"</p>
+                            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+                              Halo, {activeStudent.name}! {activeStudent.avatar}
+                            </h2>
+                            <p className="text-emerald-50 text-sm sm:text-base max-w-xl font-medium">
+                              "{DAILY_MOTIVATIONS[0]}"
+                            </p>
                             <div className="pt-2 flex flex-wrap gap-2">
                               <span className="px-3 py-1 rounded-xl bg-amber-400 text-slate-900 font-extrabold text-xs flex items-center gap-1.5 shadow-sm">
-                                <Icon name="star" className="w-4 h-4" fill="currentColor" /> Level {studentLevel.level}: {studentLevel.title}
+                                <Icon name="star" fill="currentColor" /> Level {studentLevel.level}: {studentLevel.title}
                               </span>
                               <span className="px-3 py-1 rounded-xl bg-white/20 font-bold text-xs">
                                 Kelas {activeStudent.className} • NISN {activeStudent.nisn}
@@ -2449,9 +2638,16 @@
                           </div>
 
                           <div className="bg-white/15 backdrop-blur-md border border-white/25 rounded-3xl p-5 flex items-center gap-4 shrink-0">
-                            <div className="text-center">
+                            <div className="relative w-20 h-20 flex items-center justify-center">
+                              <svg className="w-20 h-20 -rotate-90" viewBox="0 0 36 36">
+                                <path className="text-white/25" strokeWidth="3.8" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                                <path className="text-amber-300 transition-all duration-700" strokeDasharray={`${completionPercentage}, 100`} strokeWidth="3.8" strokeLinecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                              </svg>
+                              <span className="absolute text-lg font-extrabold">{completionPercentage}%</span>
+                            </div>
+                            <div>
                               <p className="text-xs font-bold uppercase tracking-wider text-emerald-100">Progres Hari Ini</p>
-                              <p className="text-3xl font-extrabold mt-1">{completedCount} / 7 ({completionPercentage}%)</p>
+                              <p className="text-2xl font-extrabold">{completedCount} / 7</p>
                               <p className="text-xs text-emerald-50">Kebiasaan Selesai</p>
                             </div>
                           </div>
@@ -2460,21 +2656,84 @@
 
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                         <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-sm flex items-center gap-3.5">
-                          <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0"><Icon name="star" className="w-6 h-6" fill="currentColor" /></div>
-                          <div><p className="text-xs font-bold text-slate-400">Total Poin</p><p className="text-xl font-extrabold text-slate-800">{activeStudent.points}</p></div>
+                          <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                            <Icon name="star" className="w-6 h-6" fill="currentColor" />
+                          </div>
+                          <div>
+                            <p className="text-xs font-bold text-slate-400">Total Poin</p>
+                            <p className="text-xl font-extrabold text-slate-800">{activeStudent.points}</p>
+                          </div>
                         </div>
+
                         <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-sm flex items-center gap-3.5">
-                          <div className="w-12 h-12 rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0"><Icon name="flame" className="w-6 h-6" fill="currentColor" /></div>
-                          <div><p className="text-xs font-bold text-slate-400">Streak Aktif</p><p className="text-xl font-extrabold text-slate-800">{activeStudent.streak} Hari</p></div>
+                          <div className="w-12 h-12 rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
+                            <Icon name="flame" className="w-6 h-6" fill="currentColor" />
+                          </div>
+                          <div>
+                            <p className="text-xs font-bold text-slate-400">Streak Aktif</p>
+                            <p className="text-xl font-extrabold text-slate-800">{activeStudent.streak} Hari</p>
+                          </div>
                         </div>
+
                         <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-sm flex items-center gap-3.5">
-                          <div className="w-12 h-12 rounded-2xl bg-sky-100 text-sky-600 flex items-center justify-center shrink-0"><Icon name="award" className="w-6 h-6" /></div>
-                          <div><p className="text-xs font-bold text-slate-400">Lencana Badge</p><p className="text-xl font-extrabold text-slate-800">{activeStudent.badges.length} / 8</p></div>
+                          <div className="w-12 h-12 rounded-2xl bg-sky-100 text-sky-600 flex items-center justify-center shrink-0">
+                            <Icon name="award" className="w-6 h-6" />
+                          </div>
+                          <div>
+                            <p className="text-xs font-bold text-slate-400">Lencana Badge</p>
+                            <p className="text-xl font-extrabold text-slate-800">{(activeStudent.badges || []).length} / 8</p>
+                          </div>
                         </div>
-                        <button onClick={() => setShowCertificateModal(true)} className="bg-gradient-to-br from-emerald-50 to-teal-50 hover:from-emerald-100 hover:to-teal-100 p-4 rounded-3xl border border-emerald-200 shadow-sm flex items-center gap-3.5 text-left transition-all">
-                          <div className="w-12 h-12 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-sm"><Icon name="trophy" className="w-6 h-6" /></div>
-                          <div><p className="text-xs font-bold text-emerald-700">Sertifikat</p><p className="text-sm font-extrabold text-emerald-900">Lihat Piagam →</p></div>
+
+                        <button
+                          type="button"
+                          onClick={() => setShowCertificateModal(true)}
+                          className="bg-gradient-to-br from-emerald-50 to-teal-50 hover:from-emerald-100 hover:to-teal-100 p-4 rounded-3xl border border-emerald-200 shadow-sm flex items-center gap-3.5 text-left transition-all"
+                        >
+                          <div className="w-12 h-12 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+                            <Icon name="trophy" className="w-6 h-6" />
+                          </div>
+                          <div>
+                            <p className="text-xs font-bold text-emerald-700">Sertifikat</p>
+                            <p className="text-sm font-extrabold text-emerald-900">Lihat Piagam →</p>
+                          </div>
                         </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="bg-amber-50/80 border border-amber-200 rounded-3xl p-5 flex items-start gap-4">
+                          <div className="text-3xl">🎯</div>
+                          <div className="flex-1">
+                            <span className="px-2.5 py-0.5 rounded-full bg-amber-200 text-amber-900 text-[11px] font-extrabold">
+                              TANTANGAN HARI INI (+25 POIN)
+                            </span>
+                            <h3 className="font-extrabold text-slate-800 mt-1.5">
+                              Minum 8 Gelas Air Putih & Tidur Sebelum Pukul 21.00
+                            </h3>
+                            <p className="text-xs text-slate-600 mt-1">
+                              Selesaikan kebiasaan Makan Bergizi dan Tidur Cepat hari ini untuk membuka lencana spesial!
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="bg-sky-50/80 border border-sky-200 rounded-3xl p-5 space-y-2.5">
+                          <div className="flex items-center gap-2 text-xs font-extrabold text-sky-800">
+                            <Icon name="message" />
+                            <span>PESAN SEMANGAT GURU & ORANG TUA</span>
+                          </div>
+                          {currentJournal.teacherComment ? (
+                            <p className="text-xs bg-white p-2.5 rounded-xl border border-sky-100 text-slate-700">
+                              <strong className="text-sky-700">👩‍🏫 Guru:</strong> "{currentJournal.teacherComment}"
+                            </p>
+                          ) : (
+                            <p className="text-xs text-slate-500 italic">Belum ada catatan guru untuk tanggal ini.</p>
+                          )}
+                          {currentJournal.parentAppreciation && (
+                            <p className="text-xs bg-white p-2.5 rounded-xl border border-rose-100 text-slate-700">
+                              <strong className="text-rose-600">❤️ Orang Tua:</strong> "{currentJournal.parentAppreciation}"
+                            </p>
+                          )}
+                        </div>
                       </div>
 
                       <div>
@@ -2494,11 +2753,21 @@
                           {HABITS_CONFIG.map((habit) => {
                             const entry = currentJournal.habits?.[habit.id] || {};
                             const isDone = Boolean(entry.completed);
-                            const evalResult = isDone ? evaluateHabitEntry(habit.id, entry) : null;
+                            const evalResult = isDone
+                              ? (entry.autoRating ? {
+                                  rating: entry.autoRating,
+                                  comment: entry.autoComment,
+                                  badgeStyle:
+                                    entry.autoRating === 'Baik' ? 'bg-emerald-100 text-emerald-800 border-emerald-300' :
+                                    entry.autoRating === 'Cukup' ? 'bg-amber-100 text-amber-800 border-amber-300' :
+                                    'bg-rose-100 text-rose-800 border-rose-300'
+                                } : evaluateHabitEntry(habit.id, entry))
+                              : null;
 
                             return (
                               <button
                                 key={habit.id}
+                                type="button"
                                 onClick={() => setSelectedHabitModal(habit)}
                                 className={`group relative text-left rounded-3xl p-5 border-2 transition-all duration-200 hover:-translate-y-1 hover:shadow-md flex flex-col justify-between ${
                                   isDone ? 'bg-white border-emerald-400 shadow-sm' : `bg-white ${habit.borderCol} hover:border-slate-300`
@@ -2519,10 +2788,13 @@
                                       </span>
                                     )}
                                   </div>
+
                                   <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
                                     Kebiasaan #{habit.number} • +{habit.points} Poin
                                   </div>
-                                  <h4 className="text-base font-extrabold text-slate-800 mt-0.5 group-hover:text-emerald-700">{habit.title}</h4>
+                                  <h4 className="text-base font-extrabold text-slate-800 mt-0.5 group-hover:text-emerald-700">
+                                    {habit.title}
+                                  </h4>
                                   {isDone && evalResult ? (
                                     <p className="text-[11px] text-slate-700 bg-slate-50 border border-slate-200/80 rounded-xl p-2 mt-2 leading-snug">
                                       💬 {evalResult.comment}
@@ -2531,13 +2803,18 @@
                                     <p className="text-xs text-slate-500 mt-1 line-clamp-2">{habit.description}</p>
                                   )}
                                 </div>
+
                                 <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold">
                                   {isDone ? (
-                                    <span className="text-emerald-600 flex items-center gap-1"><Icon name="clock" className="w-3.5 h-3.5" /> Diisi pukul {entry.timestamp}</span>
+                                    <span className="text-emerald-600 flex items-center gap-1">
+                                      <Icon name="clock" className="w-3.5 h-3.5" /> Diisi pukul {entry.timestamp}
+                                    </span>
                                   ) : (
                                     <span className={habit.textCol}>Isi Jurnal Sekarang</span>
                                   )}
-                                  <Icon name="chevronRight" className="w-4 h-4 text-slate-400" />
+                                  <span className="text-slate-400 group-hover:translate-x-1 transition-transform">
+                                    <Icon name="chevronRight" />
+                                  </span>
                                 </div>
                               </button>
                             );
@@ -2548,8 +2825,17 @@
                   )}
 
                   {activeTab === 'jurnal' && (
-                    <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
-                      <h2 className="text-xl font-extrabold text-slate-800">Formulir Jurnal 7 Kebiasaan ({selectedDate})</h2>
+                    <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-5">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                        <div>
+                          <h2 className="text-xl font-extrabold text-slate-800">Formulir Jurnal 7 Kebiasaan</h2>
+                          <p className="text-xs text-slate-500">Tanggal: <strong>{selectedDate}</strong> • Tersimpan otomatis tanpa duplikasi harian.</p>
+                        </div>
+                        <div className="px-4 py-2 rounded-2xl bg-emerald-50 text-emerald-700 font-extrabold text-sm">
+                          Terisi: {completedCount} dari 7 Kebiasaan ({completionPercentage}%)
+                        </div>
+                      </div>
+
                       <div className="space-y-3">
                         {HABITS_CONFIG.map((habit) => {
                           const entry = currentJournal.habits?.[habit.id] || {};
@@ -2561,19 +2847,19 @@
                                 <div>
                                   <div className="flex flex-wrap items-center gap-2">
                                     <h3 className="font-extrabold text-slate-800">{habit.number}. {habit.title}</h3>
-                                    {evalResult && (
-                                      <span className={`px-2.5 py-0.5 rounded-full border text-[10px] font-extrabold ${evalResult.badgeStyle}`}>{evalResult.rating}</span>
-                                    )}
+                                    {entry.completed && <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">✓ {entry.timestamp}</span>}
+                                    {evalResult && <span className={`px-2.5 py-0.5 rounded-full border text-[10px] font-extrabold ${evalResult.badgeStyle}`}>{evalResult.rating}</span>}
                                   </div>
                                   <p className="text-xs text-slate-600 mt-0.5">{habit.description}</p>
-                                  {evalResult && (
-                                    <p className="text-xs font-semibold text-slate-700 bg-white px-3 py-1.5 rounded-xl border border-slate-200 mt-2">
-                                      💬 Komentar Otomatis: "{evalResult.comment}"
-                                    </p>
-                                  )}
+                                  {evalResult && <p className="text-xs font-semibold text-slate-700 bg-white px-3 py-1.5 rounded-xl border border-slate-200 mt-2">💬 Komentar Otomatis: "{evalResult.comment}"</p>}
+                                  {entry.notes && <p className="text-xs text-emerald-800 bg-white px-3 py-1.5 rounded-xl border border-emerald-100 mt-1.5">Catatan Siswa: "{entry.notes}"</p>}
                                 </div>
                               </div>
-                              <button onClick={() => setSelectedHabitModal(habit)} className={`px-4 py-2.5 rounded-xl text-xs font-extrabold shrink-0 ${entry.completed ? 'bg-white text-emerald-700 border border-emerald-300' : 'bg-emerald-600 text-white'}`}>
+                              <button
+                                type="button"
+                                onClick={() => setSelectedHabitModal(habit)}
+                                className={`px-4 py-2.5 rounded-xl text-xs font-extrabold shrink-0 transition-all ${entry.completed ? 'bg-white text-emerald-700 border border-emerald-300 hover:bg-emerald-50' : 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm'}`}
+                              >
                                 {entry.completed ? 'Edit Isian' : 'Isi Kebiasaan'}
                               </button>
                             </div>
@@ -2584,28 +2870,33 @@
                   )}
 
                   {activeTab === 'kalender' && (
-                    <CalendarView selectedDate={selectedDate} onSelectDate={(d) => { setSelectedDate(d); setActiveTab('dashboard'); showToast(`Membuka jurnal tanggal ${d}`, 'info'); }} completedToday={completedCount} />
+                    <CalendarView
+                      selectedDate={selectedDate}
+                      onSelectDate={(d) => { setSelectedDate(d); setActiveTab('dashboard'); showToast(`Membuka jurnal tanggal ${d}`, 'info'); }}
+                      completedToday={completedCount}
+                    />
                   )}
 
                   {activeTab === 'prestasi' && (
                     <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
-                      <div className="flex items-center justify-between">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div>
                           <h2 className="text-xl font-extrabold text-slate-800">Koleksi Badge & Pencapaian</h2>
                           <p className="text-xs text-slate-500">Kumpulkan semua lencana dengan rutin mengisi 7 Kebiasaan setiap hari!</p>
                         </div>
-                        <button onClick={() => setShowCertificateModal(true)} className="px-4 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-500 text-slate-900 font-extrabold text-xs flex items-center gap-2">
+                        <button type="button" onClick={() => setShowCertificateModal(true)} className="px-4 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-500 text-slate-900 font-extrabold text-xs flex items-center gap-2 shadow-sm">
                           <Icon name="trophy" /> Cetak Sertifikat Digital
                         </button>
                       </div>
+
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                         {[
                           ...HABITS_CONFIG.map(h => ({ name: h.badgeName, icon: h.illustration, desc: `Rutin ${h.title}` })),
                           { name: 'Anak Indonesia Hebat', icon: '🏆', desc: 'Menyelesaikan 7 kebiasaan penuh dalam sehari' }
                         ].map((b) => {
-                          const unlocked = activeStudent.badges.includes(b.name);
+                          const unlocked = (activeStudent.badges || []).includes(b.name);
                           return (
-                            <div key={b.name} className={`p-5 rounded-3xl border-2 text-center ${unlocked ? 'bg-gradient-to-b from-amber-50 to-white border-amber-300 shadow-sm' : 'bg-slate-50 border-slate-200 opacity-60 grayscale'}`}>
+                            <div key={b.name} className={`p-5 rounded-3xl border-2 text-center transition-all ${unlocked ? 'bg-gradient-to-b from-amber-50 to-white border-amber-300 shadow-sm' : 'bg-slate-50 border-slate-200 opacity-60 grayscale'}`}>
                               <div className="text-4xl mb-2">{b.icon}</div>
                               <h4 className="font-extrabold text-sm text-slate-800">{b.name}</h4>
                               <p className="text-[11px] text-slate-500 mt-1">{b.desc}</p>
@@ -2615,6 +2906,31 @@
                             </div>
                           );
                         })}
+                      </div>
+                    </div>
+                  )}
+
+                  {activeTab === 'refleksi' && (
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                      <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+                        <h3 className="text-lg font-extrabold text-slate-800">Refleksi Mingguan Saya</h3>
+                        <p className="text-xs text-slate-500">Ceritakan kebiasaan baik apa yang paling berkesan minggu ini.</p>
+                        <textarea rows={5} value={weeklyReflection} onChange={(e) => setWeeklyReflection(e.target.value)} className="w-full rounded-2xl border border-slate-200 p-3.5 text-sm" />
+                        <button
+                          type="button"
+                          onClick={() => { logActivity(activeStudent.name, 'Menyimpan Refleksi Mingguan'); showToast('Refleksi mingguan berhasil disimpan (+20 Poin)!'); }}
+                          className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-sm"
+                        >
+                          Simpan Refleksi Mingguan
+                        </button>
+                      </div>
+
+                      <div className="bg-gradient-to-br from-sky-50 to-indigo-50 rounded-3xl p-6 border border-sky-200 space-y-3">
+                        <span className="px-3 py-1 rounded-full bg-sky-200 text-sky-900 text-[11px] font-extrabold">CERITA INSPIRATIF PEKAN INI</span>
+                        <h3 className="text-lg font-extrabold text-slate-800">Rahasia Pagi Hari B.J. Habibie Kecil</h3>
+                        <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                          Sejak kecil di Parepare, Rudi (B.J. Habibie) selalu bangun subuh, beribadah, dan gemar membaca buku sebelum berangkat sekolah. Kebiasaan gemar belajar dan disiplin waktu itulah yang mengantarkannya menjadi tokoh kebanggaan bangsa.
+                        </p>
                       </div>
                     </div>
                   )}
@@ -2630,31 +2946,18 @@
                   journals={journals}
                   selectedDate={selectedDate}
                   setSelectedDate={setSelectedDate}
-                  onVerifyJournal={async (studentId) => {
+                  onVerifyJournal={(studentId) => {
                     const key = `${studentId}_${selectedDate}`;
-                    if (!journals[key]) {
-                      showToast('Siswa belum mengisi jurnal pada tanggal ini.', 'info');
-                      return;
-                    }
-                    const nextVal = !journals[key].verified;
-                    setJournals(prev => ({ ...prev, [key]: { ...prev[key], verified: nextVal } }));
-                    if (supabaseClient && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(studentId)) {
-                      await supabaseClient.from('daily_journals').update({ verified: nextVal }).eq('student_id', studentId).eq('journal_date', selectedDate);
-                    }
+                    if (!journals[key]) { showToast('Siswa belum mengisi jurnal pada tanggal ini.', 'info'); return; }
+                    setJournals(prev => ({ ...prev, [key]: { ...prev[key], verified: !prev[key].verified } }));
+                    logActivity(`${authUser.name} (Wali Kelas ${authUser.className})`, `Mengubah status verifikasi jurnal`);
                     showToast('Status verifikasi jurnal diperbarui!');
                   }}
-                  onSaveComment={async (studentId, comment) => {
+                  onSaveComment={(studentId, comment) => {
                     const key = `${studentId}_${selectedDate}`;
                     const existing = journals[key] || { id: `jrn-${studentId}-${selectedDate}`, studentId, date: selectedDate, verified: false, habits: {} };
                     setJournals(prev => ({ ...prev, [key]: { ...existing, teacherComment: comment } }));
-                    if (supabaseClient && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(studentId)) {
-                      await supabaseClient.from('daily_journals').upsert({
-                        student_id: studentId,
-                        journal_date: selectedDate,
-                        teacher_comment: comment,
-                        habits: existing.habits || {}
-                      }, { onConflict: 'student_id,journal_date' });
-                    }
+                    logActivity(`${authUser.name} (Wali Kelas ${authUser.className})`, `Memberikan komentar motivasi untuk siswa`);
                     showToast('Komentar motivasi guru terkirim ke siswa & orang tua!');
                   }}
                   showToast={showToast}
@@ -2667,18 +2970,11 @@
                   journal={journals[`${activeStudent.id}_${selectedDate}`] || currentJournal}
                   selectedDate={selectedDate}
                   setSelectedDate={setSelectedDate}
-                  onSendAppreciation={async (msg) => {
+                  onSendAppreciation={(msg) => {
                     const key = `${activeStudent.id}_${selectedDate}`;
                     const existing = journals[key] || currentJournal;
                     setJournals(prev => ({ ...prev, [key]: { ...existing, parentAppreciation: msg } }));
-                    if (supabaseClient && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(activeStudent.id)) {
-                      await supabaseClient.from('daily_journals').upsert({
-                        student_id: activeStudent.id,
-                        journal_date: selectedDate,
-                        parent_appreciation: msg,
-                        habits: existing.habits || {}
-                      }, { onConflict: 'student_id,journal_date' });
-                    }
+                    logActivity(`${authUser.name} (Orang Tua)`, `Memberikan apresiasi kepada ${activeStudent.name}`);
                     showToast('Apresiasi & catatan pendampingan berhasil dikirim ke ananda!');
                   }}
                 />
@@ -2714,7 +3010,11 @@
           )}
 
           {showCertificateModal && (
-            <CertificateModal student={activeStudent} schoolData={schoolData} onClose={() => setShowCertificateModal(false)} />
+            <CertificateModal
+              student={activeStudent}
+              schoolData={schoolData}
+              onClose={() => setShowCertificateModal(false)}
+            />
           )}
 
           {showSupabaseModal && (
@@ -2729,8 +3029,8 @@
       );
     }
 
-    const root = ReactDOM.createRoot(document.getElementById('root'));
-    root.render(<App />);
+    const rootElement = document.getElementById('root');
+    ReactDOM.createRoot(rootElement).render(<App />);
   </script>
 </body>
 </html>
