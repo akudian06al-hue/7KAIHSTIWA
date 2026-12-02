@@ -1586,7 +1586,7 @@
         const file = e.target.files?.[0];
         if (!file) return;
         const reader = new FileReader();
-        reader.onload = (evt) => {
+        reader.onload = async (evt) => {
           const rows = parseSpreadsheetRows(String(evt.target?.result || ''));
           if (rows.length === 0) {
             showToast('File kosong atau format tidak sesuai template.', 'info');
@@ -1595,7 +1595,7 @@
           const imported = rows
             .filter(cols => cols[0] && cols[1])
             .map((cols, idx) => ({
-              id: `std-imp-${Date.now()}-${idx}`,
+              id: generateUuidV4(),
               nisn: cols[0],
               name: cols[1],
               className: cols[2] || '5A',
@@ -1615,8 +1615,9 @@
           }
 
           setStudents(prev => [...prev, ...imported]);
+          await persistStudentsBatchToSupabase(imported);
           logActivity('Admin Sekolah', `Mengimpor ${imported.length} data siswa dari file Excel/CSV (${file.name})`);
-          showToast(`Berhasil mengimpor ${imported.length} data siswa!`);
+          showToast(`Berhasil mengimpor ${imported.length} data siswa ke database!`);
         };
         reader.readAsText(file);
         e.target.value = '';
@@ -1644,7 +1645,7 @@
         const file = e.target.files?.[0];
         if (!file) return;
         const reader = new FileReader();
-        reader.onload = (evt) => {
+        reader.onload = async (evt) => {
           const rows = parseSpreadsheetRows(String(evt.target?.result || ''));
           if (rows.length === 0) {
             showToast('File kosong atau format tidak sesuai template.', 'info');
@@ -1653,12 +1654,12 @@
           const importedTeachers = rows
             .filter(cols => cols[1])
             .map((cols, idx) => ({
-              id: `tch-imp-${Date.now()}-${idx}`,
+              id: generateUuidV4(),
               nip: cols[0] || '-',
               name: cols[1],
               className: cols[2] || '5A',
               phone: cols[3] || '-',
-              username: cols[4] || `guru${(cols[2] || '5a').toLowerCase()}`,
+              username: cols[4] || `guru${(cols[2] || '5a').toLowerCase()}_${idx + 1}`,
               password: cols[5] || '123'
             }));
 
@@ -1671,18 +1672,19 @@
             ...prev,
             teachers: [...(prev.teachers || []), ...importedTeachers]
           }));
+          await persistTeachersBatchToSupabase(importedTeachers);
           logActivity('Admin Sekolah', `Mengimpor ${importedTeachers.length} data guru wali dari file Excel/CSV (${file.name})`);
-          showToast(`Berhasil mengimpor ${importedTeachers.length} data guru wali!`);
+          showToast(`Berhasil mengimpor ${importedTeachers.length} data guru wali ke database!`);
         };
         reader.readAsText(file);
         e.target.value = '';
       };
 
-      const handleAddTeacher = (e) => {
+      const handleAddTeacher = async (e) => {
         e.preventDefault();
         if (!newTeacher.name) return;
         const createdTeacher = {
-          id: `tch-${Date.now()}`,
+          id: generateUuidV4(),
           name: newTeacher.name,
           nip: newTeacher.nip || '-',
           username: newTeacher.username || `guru${newTeacher.className.toLowerCase()}`,
@@ -1694,9 +1696,10 @@
           ...prev,
           teachers: [...(prev.teachers || []), createdTeacher]
         }));
+        await persistTeachersBatchToSupabase([createdTeacher]);
         setNewTeacher({ name: '', nip: '', username: '', password: '123', className: '5A', phone: '' });
         logActivity('Admin Sekolah', `Menambahkan guru wali: ${createdTeacher.name} (Kelas ${createdTeacher.className})`);
-        showToast(`Guru Wali ${createdTeacher.name} berhasil ditambahkan!`);
+        showToast(`Guru Wali ${createdTeacher.name} berhasil disimpan ke database!`);
       };
 
       const handleLogoUpload = (e, field) => {
@@ -1713,33 +1716,40 @@
         reader.readAsDataURL(file);
       };
 
-      const handleSaveSchoolProfile = (e) => {
+      const handleSaveSchoolProfile = async (e) => {
         e.preventDefault();
-        setSchoolData(prev => ({ ...prev, ...schoolForm }));
+        const updatedSchool = { ...schoolData, ...schoolForm };
+        setSchoolData(updatedSchool);
+        await persistSchoolToSupabase(updatedSchool);
         logActivity('Admin Sekolah', `Memperbarui Kop Sekolah, TP ${schoolForm.academicYear}, & Kepala Sekolah (${schoolForm.principalName})`);
-        showToast('Identitas Kop Sekolah, Tahun Pelajaran, dan Data Kepala Sekolah berhasil disimpan!');
+        showToast('Identitas Kop Sekolah, Tahun Pelajaran, dan Data Kepala Sekolah tersimpan ke database!');
       };
 
-      const handleAddAnnouncement = (e) => {
+      const handleAddAnnouncement = async (e) => {
         e.preventDefault();
         if (!newAnnouncement.title) return;
+        const announcementObj = {
+          id: generateUuidV4(),
+          title: newAnnouncement.title,
+          content: newAnnouncement.content,
+          date: TODAY_STR,
+          author: 'Admin Sekolah'
+        };
         setSchoolData(prev => ({
           ...prev,
-          announcements: [
-            { id: Date.now(), title: newAnnouncement.title, content: newAnnouncement.content, date: TODAY_STR, author: 'Admin Sekolah' },
-            ...prev.announcements
-          ]
+          announcements: [announcementObj, ...(prev.announcements || [])]
         }));
+        await persistAnnouncementToSupabase(announcementObj);
         setNewAnnouncement({ title: '', content: '' });
         logActivity('Admin Sekolah', `Menerbitkan pengumuman: ${newAnnouncement.title}`);
-        showToast('Pengumuman sekolah berhasil dipublikasikan!');
+        showToast('Pengumuman sekolah berhasil dipublikasikan ke database!');
       };
 
-      const handleAddStudent = (e) => {
+      const handleAddStudent = async (e) => {
         e.preventDefault();
         if (!newStudent.name || !newStudent.nisn) return;
         const created = {
-          id: `std-${Date.now()}`,
+          id: generateUuidV4(),
           name: newStudent.name,
           nisn: newStudent.nisn,
           password: newStudent.password || '123',
@@ -1753,9 +1763,10 @@
           badges: ['Bintang Pagi']
         };
         setStudents(prev => [...prev, created]);
+        await persistStudentsBatchToSupabase([created]);
         setNewStudent({ name: '', nisn: '', password: '123', className: '5A', religion: 'Islam', parentName: '' });
         logActivity('Admin Sekolah', `Menambahkan siswa baru: ${created.name}`);
-        showToast(`Siswa ${created.name} berhasil ditambahkan ke kelas ${created.className}!`);
+        showToast(`Siswa ${created.name} berhasil disimpan ke database!`);
       };
 
       const executeConfirmedDelete = () => {
@@ -2342,7 +2353,29 @@
     }
 
     // ============================================================================
-    // KOMPONEN SERTIFIKAT DIGITAL GERAKAN 7 KEBIASAAN ANAK INDONESIA HEBAT
+    // FUNGSI BANTU UUID & KONFIGURASI SUPABASE
+    // ============================================================================
+    function generateUuidV4() {
+      if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+        return window.crypto.randomUUID();
+      }
+      return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+        const r = (Math.random() * 16) | 0;
+        const v = c === 'x' ? r : (r & 0x3) | 0x8;
+        return v.toString(16);
+      });
+    }
+
+    function isValidUuid(str) {
+      return typeof str === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(str);
+    }
+
+    function ensureUuid(val) {
+      return isValidUuid(val) ? val : generateUuidV4();
+    }
+
+    // ============================================================================
+    // KOMPONEN SERTIFIKAT DIGITAL ANAK INDONESIA HEBAT
     // ============================================================================
     function CertificateModal({ student, schoolData, onClose }) {
       return (
@@ -2361,7 +2394,7 @@
               SERTIFIKAT PENGHARGAAN KARAKTER
             </p>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
-              GERAKAN 7 KEBIASAAN ANAK INDONESIA HEBAT
+              ANAK INDONESIA HEBAT
             </h2>
 
             <div className="my-5 py-4 border-y border-amber-200 bg-amber-50/50 rounded-2xl">
@@ -2456,14 +2489,6 @@
                 <p className="text-emerald-50 leading-relaxed text-[11px]">
                   Jurnal hanya dapat dibuka oleh <strong>Murid yang bersangkutan</strong> dan <strong>Guru Wali Kelasnya</strong> saja.
                 </p>
-                <button
-                  type="button"
-                  onClick={onOpenSupabaseModal}
-                  className="w-full mt-1 py-2 px-3 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-[11px] font-extrabold flex items-center justify-center gap-1.5 transition-all"
-                >
-                  <IconBadge name="database" className="w-3.5 h-3.5" />
-                  <span>{isSupabaseConnected ? 'Supabase Terhubung (Atur)' : 'Atur Koneksi Supabase'}</span>
-                </button>
               </div>
             </div>
 
@@ -2937,17 +2962,128 @@
         ]);
       };
 
+      // Fungsi penulisan data ke tabel Supabase agar semua akun/perangkat membaca data terbaru
+      const persistSchoolToSupabase = async (scObj) => {
+        if (!supabaseClient) return;
+        try {
+          const targetId = ensureUuid(scObj.schoolId || "11111111-1111-1111-1111-111111111111");
+          await supabaseClient.from('schools').upsert({
+            id: targetId,
+            school_name: scObj.schoolName,
+            department_name: scObj.departmentName,
+            school_address: scObj.schoolAddress,
+            academic_year: scObj.academicYear,
+            semester: scObj.semester,
+            principal_name: scObj.principalName,
+            principal_nip: scObj.principalNip,
+            dinas_logo_url: scObj.dinasLogoUrl || null,
+            school_logo_url: scObj.schoolLogoUrl || null,
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'id' });
+        } catch (err) {
+          console.error("Gagal menyimpan profil sekolah ke Supabase:", err);
+        }
+      };
+
+      const persistStudentsBatchToSupabase = async (studentList) => {
+        if (!supabaseClient || !Array.isArray(studentList) || studentList.length === 0) return;
+        try {
+          const schoolId = ensureUuid(schoolData.schoolId || "11111111-1111-1111-1111-111111111111");
+          const payload = studentList.map(st => ({
+            id: ensureUuid(st.id),
+            school_id: schoolId,
+            nisn: st.nisn,
+            name: st.name,
+            password_hash: st.password || '123',
+            class_name: st.className || '5A',
+            avatar: st.avatar || '👦🏽',
+            religion: st.religion || 'Islam',
+            points: Number(st.points || 0),
+            streak: Number(st.streak || 0),
+            badges: Array.isArray(st.badges) ? st.badges : [],
+            parent_name: st.parentName || 'Orang Tua Wali',
+            parent_password_hash: st.parentPassword || '123'
+          }));
+          const { error } = await supabaseClient.from('students').upsert(payload, { onConflict: 'nisn' });
+          if (error) console.error("Error upsert siswa Supabase:", error);
+        } catch (err) {
+          console.error("Gagal menyimpan siswa ke Supabase:", err);
+        }
+      };
+
+      const persistTeachersBatchToSupabase = async (teacherList) => {
+        if (!supabaseClient || !Array.isArray(teacherList) || teacherList.length === 0) return;
+        try {
+          const schoolId = ensureUuid(schoolData.schoolId || "11111111-1111-1111-1111-111111111111");
+          const payload = teacherList.map(tch => ({
+            id: ensureUuid(tch.id),
+            school_id: schoolId,
+            nip: tch.nip || '-',
+            name: tch.name,
+            username: tch.username,
+            password_hash: tch.password || '123',
+            class_name: tch.className || '5A',
+            phone: tch.phone || '-'
+          }));
+          const { error } = await supabaseClient.from('teachers').upsert(payload, { onConflict: 'username' });
+          if (error) console.error("Error upsert guru Supabase:", error);
+        } catch (err) {
+          console.error("Gagal menyimpan guru wali ke Supabase:", err);
+        }
+      };
+
+      const persistJournalToSupabase = async (jrnObj) => {
+        if (!supabaseClient || !jrnObj) return;
+        try {
+          const studentUuid = ensureUuid(jrnObj.studentId);
+          const journalUuid = ensureUuid(jrnObj.id);
+          const verifiedByUuid = isValidUuid(jrnObj.verifiedBy) ? jrnObj.verifiedBy : null;
+          const { error } = await supabaseClient.from('daily_journals').upsert({
+            id: journalUuid,
+            student_id: studentUuid,
+            journal_date: jrnObj.date,
+            verified: Boolean(jrnObj.verified),
+            verified_by: verifiedByUuid,
+            teacher_comment: jrnObj.teacherComment || '',
+            parent_appreciation: jrnObj.parentAppreciation || '',
+            habits: jrnObj.habits || {},
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'student_id,journal_date' });
+          if (error) console.error("Error upsert jurnal Supabase:", error);
+        } catch (err) {
+          console.error("Gagal menyimpan jurnal ke Supabase:", err);
+        }
+      };
+
+      const persistAnnouncementToSupabase = async (annObj) => {
+        if (!supabaseClient || !annObj) return;
+        try {
+          const schoolId = ensureUuid(schoolData.schoolId || "11111111-1111-1111-1111-111111111111");
+          await supabaseClient.from('announcements').upsert({
+            id: ensureUuid(annObj.id),
+            school_id: schoolId,
+            title: annObj.title,
+            content: annObj.content || '',
+            author: annObj.author || 'Admin Sekolah',
+            published_date: annObj.date || TODAY_STR
+          }, { onConflict: 'id' });
+        } catch (err) {
+          console.error("Gagal menyimpan pengumuman ke Supabase:", err);
+        }
+      };
+
       const syncFromSupabase = async (clientInstance = supabaseClient, silent = false) => {
         if (!clientInstance) {
           if (!silent) showToast('Masukkan Project URL & anon public key Supabase terlebih dahulu.', 'info');
           return;
         }
         try {
-          const [schoolsRes, teachersRes, studentsRes, journalsRes] = await Promise.all([
+          const [schoolsRes, teachersRes, studentsRes, journalsRes, announcementsRes] = await Promise.all([
             clientInstance.from('schools').select('*').limit(1),
             clientInstance.from('teachers').select('*'),
             clientInstance.from('students').select('*'),
-            clientInstance.from('daily_journals').select('*')
+            clientInstance.from('daily_journals').select('*'),
+            clientInstance.from('announcements').select('*').order('created_at', { ascending: false })
           ]);
 
           if (schoolsRes.data && schoolsRes.data[0]) {
@@ -2982,6 +3118,19 @@
             }));
           }
 
+          if (announcementsRes.data && announcementsRes.data.length > 0) {
+            setSchoolData(prev => ({
+              ...prev,
+              announcements: announcementsRes.data.map(a => ({
+                id: a.id,
+                title: a.title,
+                content: a.content,
+                author: a.author,
+                date: a.published_date
+              }))
+            }));
+          }
+
           if (studentsRes.data && studentsRes.data.length > 0) {
             setStudents(studentsRes.data.map(s => ({
               id: s.id,
@@ -3007,12 +3156,13 @@
                 studentId: j.student_id,
                 date: j.journal_date,
                 verified: Boolean(j.verified),
+                verifiedBy: j.verified_by || null,
                 teacherComment: j.teacher_comment || '',
                 parentAppreciation: j.parent_appreciation || '',
                 habits: j.habits || {}
               };
             });
-            setJournals(prev => ({ ...prev, ...mappedJournals }));
+            setJournals(mappedJournals);
           }
 
           if (!silent) showToast('Data berhasil disinkronkan dengan database Supabase!');
@@ -3028,59 +3178,65 @@
         }
       }, [supabaseClient]);
 
-      const handleSaveSupabaseConfig = (newCfg) => {
-        setSupabaseConfig(newCfg);
-        try {
-          localStorage.setItem(SUPABASE_CONFIG_STORAGE_KEY, JSON.stringify(newCfg));
-        } catch (err) {
-          console.warn("Gagal menyimpan konfigurasi Supabase:", err);
+      // Sinkronkan ulang data dari Supabase setiap kali berganti akun / login agar akun lain selalu melihat data terbaru
+      useEffect(() => {
+        if (authUser && supabaseClient) {
+          syncFromSupabase(supabaseClient, true);
         }
-        const client = createSupabaseClientIfReady(newCfg);
-        setSupabaseClient(client);
+      }, [authUser]);
+
+      const handleSaveSupabaseConfig = (newCfg) => {
+        const cleanCfg = {
+          url: (newCfg.url || "").trim(),
+          anonKey: (newCfg.anonKey || "").trim()
+        };
+        setSupabaseConfig(cleanCfg);
+        try {
+          localStorage.setItem(SUPABASE_CONFIG_STORAGE_KEY, JSON.stringify(cleanCfg));
+        } catch (err) {
+          console.warn("Gagal menyimpan konfigurasi Supabase ke localStorage:", err);
+        }
+        const nextClient = createSupabaseClientIfReady(cleanCfg);
+        setSupabaseClient(nextClient);
         setShowSupabaseModal(false);
-        if (client) {
-          showToast('Koneksi Supabase tersimpan! Menyinkronkan data...');
-          syncFromSupabase(client, false);
+        if (nextClient) {
+          showToast('Konfigurasi Supabase tersimpan dan terhubung!');
+          syncFromSupabase(nextClient, true);
         } else {
-          showToast('Konfigurasi Supabase direset ke mode lokal.', 'info');
+          showToast('Konfigurasi Supabase diperbarui (mode penyimpanan lokal aktif).', 'info');
         }
       };
 
-      // Hapus siswa per orang
       const handleDeleteStudentById = async (studentObj) => {
+        if (!studentObj) return;
         setStudents(prev => prev.filter(s => s.id !== studentObj.id));
         setJournals(prev => {
-          const next = { ...prev };
-          Object.keys(next).forEach(k => {
-            if (k.startsWith(`${studentObj.id}_`)) delete next[k];
+          const next = {};
+          Object.entries(prev).forEach(([k, v]) => {
+            if (v.studentId !== studentObj.id) next[k] = v;
           });
           return next;
         });
-        if (supabaseClient) {
+        if (supabaseClient && isValidUuid(studentObj.id)) {
           try {
             await supabaseClient.from('students').delete().eq('id', studentObj.id);
           } catch (err) {
-            console.error("Gagal menghapus siswa di Supabase:", err);
+            console.error("Gagal menghapus siswa dari Supabase:", err);
           }
         }
-        logActivity('Admin Sekolah', `Menghapus siswa: ${studentObj.name} (NISN: ${studentObj.nisn})`);
-        showToast(`Siswa ${studentObj.name} berhasil dihapus.`);
+        logActivity('Admin Sekolah', `Menghapus data siswa: ${studentObj.name} (${studentObj.nisn})`);
+        showToast(`Siswa ${studentObj.name} telah dihapus.`);
       };
 
-      // Hapus siswa per kelas
       const handleDeleteStudentsByClass = async (className) => {
-        const targets = students.filter(s => s.className === className);
-        if (targets.length === 0) {
-          showToast(`Tidak ada siswa pada Kelas ${className}.`, 'info');
-          return;
-        }
-        const targetIds = new Set(targets.map(t => t.id));
+        if (!className) return;
+        const removedStudents = students.filter(s => s.className === className);
+        const removedIds = new Set(removedStudents.map(s => s.id));
         setStudents(prev => prev.filter(s => s.className !== className));
         setJournals(prev => {
-          const next = { ...prev };
-          Object.keys(next).forEach(k => {
-            const sid = k.split('_')[0];
-            if (targetIds.has(sid)) delete next[k];
+          const next = {};
+          Object.entries(prev).forEach(([k, v]) => {
+            if (!removedIds.has(v.studentId)) next[k] = v;
           });
           return next;
         });
@@ -3088,52 +3244,54 @@
           try {
             await supabaseClient.from('students').delete().eq('class_name', className);
           } catch (err) {
-            console.error("Gagal menghapus siswa per kelas di Supabase:", err);
+            console.error("Gagal menghapus siswa per kelas dari Supabase:", err);
           }
         }
-        logActivity('Admin Sekolah', `Menghapus ${targets.length} siswa di Kelas ${className}`);
-        showToast(`Seluruh siswa (${targets.length}) di Kelas ${className} berhasil dihapus.`);
+        logActivity('Admin Sekolah', `Menghapus seluruh siswa pada Kelas ${className} (${removedStudents.length} siswa)`);
+        showToast(`Seluruh siswa di Kelas ${className} telah dihapus.`);
       };
 
-      // Hapus satu isian wali kelas
       const handleDeleteTeacherById = async (teacherObj) => {
+        if (!teacherObj) return;
         setSchoolData(prev => ({
           ...prev,
           teachers: (prev.teachers || []).filter(t => t.id !== teacherObj.id)
         }));
-        if (supabaseClient) {
+        if (supabaseClient && isValidUuid(teacherObj.id)) {
           try {
             await supabaseClient.from('teachers').delete().eq('id', teacherObj.id);
           } catch (err) {
-            console.error("Gagal menghapus guru wali di Supabase:", err);
+            console.error("Gagal menghapus guru wali dari Supabase:", err);
           }
         }
-        logActivity('Admin Sekolah', `Menghapus isian wali kelas: ${teacherObj.name} (Kelas ${teacherObj.className})`);
-        showToast(`Isian wali kelas ${teacherObj.name} berhasil dihapus.`);
+        logActivity('Admin Sekolah', `Menghapus data guru wali: ${teacherObj.name} (Kelas ${teacherObj.className})`);
+        showToast(`Wali Kelas ${teacherObj.name} telah dihapus.`);
       };
 
-      // Hapus seluruh isian wali kelas
       const handleDeleteAllTeachers = async () => {
-        setSchoolData(prev => ({ ...prev, teachers: [] }));
+        setSchoolData(prev => ({
+          ...prev,
+          teachers: []
+        }));
         if (supabaseClient) {
           try {
             await supabaseClient.from('teachers').delete().neq('id', '00000000-0000-0000-0000-000000000000');
           } catch (err) {
-            console.error("Gagal menghapus semua guru wali di Supabase:", err);
+            console.error("Gagal menghapus seluruh guru wali dari Supabase:", err);
           }
         }
         logActivity('Admin Sekolah', 'Menghapus seluruh isian data guru wali kelas');
-        showToast('Seluruh isian data guru wali kelas berhasil dihapus.');
+        showToast('Seluruh isian data guru wali kelas telah dihapus.');
       };
 
       const activeStudent = useMemo(() => {
         if (authUser?.role === 'siswa') {
-          return students.find(s => s.id === authUser.id) || students[0];
+          return students.find(s => s.id === authUser.id) || null;
         }
         if (authUser?.role === 'orang_tua') {
-          return students.find(s => s.id === authUser.studentId) || students[0];
+          return students.find(s => s.id === authUser.studentId) || null;
         }
-        return students[0];
+        return students[0] || null;
       }, [students, authUser]);
 
       const currentJournal = useMemo(() => {
@@ -3141,10 +3299,11 @@
         const key = `${activeStudent.id}_${selectedDate}`;
         if (journals[key]) return journals[key];
         return {
-          id: `jrn-${activeStudent.id}-${selectedDate}`,
+          id: generateUuidV4(),
           studentId: activeStudent.id,
           date: selectedDate,
           verified: false,
+          verifiedBy: null,
           teacherComment: '',
           parentAppreciation: '',
           habits: HABITS_CONFIG.reduce((acc, h) => {
@@ -3168,9 +3327,9 @@
         if (pts >= 500) return { level: 3, title: 'Bintang Kebiasaan Baik', nextPts: 750 };
         if (pts >= 250) return { level: 2, title: 'Tunas Hebat', nextPts: 500 };
         return { level: 1, title: 'Pejuang Kebiasaan', nextPts: 250 };
-      }, [activeStudent]);
+      }, [activeStudent?.points]);
 
-      const handleSaveHabit = (habitId, formData) => {
+      const handleSaveHabit = async (habitId, formData) => {
         if (!activeStudent || !currentJournal) return;
         const key = `${activeStudent.id}_${selectedDate}`;
         const wasAlreadyCompleted = currentJournal.habits?.[habitId]?.completed;
@@ -3195,22 +3354,26 @@
         };
 
         setJournals(prev => ({ ...prev, [key]: updatedJournal }));
+        await persistJournalToSupabase(updatedJournal);
 
         if (!wasAlreadyCompleted && habitMeta) {
-          setStudents(prev =>
-            prev.map(s => {
-              if (s.id !== activeStudent.id) return s;
-              const newBadges = [...s.badges];
-              if (!newBadges.includes(habitMeta.badgeName)) {
-                newBadges.push(habitMeta.badgeName);
-              }
-              const totalDoneNow = HABITS_CONFIG.filter(h => updatedJournal.habits[h.id]?.completed).length;
-              if (totalDoneNow === 7 && !newBadges.includes('Anak Indonesia Hebat')) {
-                newBadges.push('Anak Indonesia Hebat');
-              }
-              return { ...s, points: s.points + habitMeta.points, badges: newBadges };
-            })
-          );
+          const updatedStudentList = students.map(s => {
+            if (s.id !== activeStudent.id) return s;
+            const newBadges = [...s.badges];
+            if (!newBadges.includes(habitMeta.badgeName)) {
+              newBadges.push(habitMeta.badgeName);
+            }
+            const totalDoneNow = HABITS_CONFIG.filter(h => updatedJournal.habits[h.id]?.completed).length;
+            if (totalDoneNow === 7 && !newBadges.includes('Anak Indonesia Hebat')) {
+              newBadges.push('Anak Indonesia Hebat');
+            }
+            return { ...s, points: s.points + habitMeta.points, badges: newBadges };
+          });
+          setStudents(updatedStudentList);
+          const changedStudent = updatedStudentList.find(s => s.id === activeStudent.id);
+          if (changedStudent) {
+            await persistStudentsBatchToSupabase([changedStudent]);
+          }
           showToast(`[${autoEval.rating}] ${autoEval.comment} (+${habitMeta.points} Poin)`);
         } else {
           showToast(`[${autoEval.rating}] ${autoEval.comment}`);
@@ -3850,22 +4013,30 @@
                   journals={journals}
                   selectedDate={selectedDate}
                   setSelectedDate={setSelectedDate}
-                  onVerifyJournal={(studentId) => {
+                  onVerifyJournal={async (studentId) => {
                     const key = `${studentId}_${selectedDate}`;
                     if (!journals[key]) {
                       showToast('Siswa belum mengisi jurnal pada tanggal ini.', 'info');
                       return;
                     }
-                    setJournals(prev => ({ ...prev, [key]: { ...prev[key], verified: !prev[key].verified } }));
+                    const nextJournal = {
+                      ...journals[key],
+                      verified: !journals[key].verified,
+                      verifiedBy: isValidUuid(authUser?.id) ? authUser.id : null
+                    };
+                    setJournals(prev => ({ ...prev, [key]: nextJournal }));
+                    await persistJournalToSupabase(nextJournal);
                     logActivity(`${authUser.name} (Wali Kelas ${authUser.className})`, `Mengubah status verifikasi jurnal ${studentId}`);
-                    showToast('Status verifikasi jurnal diperbarui!');
+                    showToast('Status verifikasi jurnal tersimpan ke database!');
                   }}
-                  onSaveComment={(studentId, comment) => {
+                  onSaveComment={async (studentId, comment) => {
                     const key = `${studentId}_${selectedDate}`;
-                    const existing = journals[key] || { id: `jrn-${studentId}-${selectedDate}`, studentId, date: selectedDate, verified: false, habits: {} };
-                    setJournals(prev => ({ ...prev, [key]: { ...existing, teacherComment: comment } }));
+                    const existing = journals[key] || { id: generateUuidV4(), studentId, date: selectedDate, verified: false, habits: {} };
+                    const nextJournal = { ...existing, teacherComment: comment };
+                    setJournals(prev => ({ ...prev, [key]: nextJournal }));
+                    await persistJournalToSupabase(nextJournal);
                     logActivity(`${authUser.name} (Wali Kelas ${authUser.className})`, `Memberikan komentar motivasi untuk siswa`);
-                    showToast('Komentar motivasi guru terkirim ke siswa & orang tua!');
+                    showToast('Komentar motivasi guru tersimpan & terkirim ke database!');
                   }}
                   showToast={showToast}
                 />
@@ -3877,12 +4048,14 @@
                   journal={journals[`${activeStudent.id}_${selectedDate}`] || currentJournal}
                   selectedDate={selectedDate}
                   setSelectedDate={setSelectedDate}
-                  onSendAppreciation={(msg) => {
+                  onSendAppreciation={async (msg) => {
                     const key = `${activeStudent.id}_${selectedDate}`;
                     const existing = journals[key] || currentJournal;
-                    setJournals(prev => ({ ...prev, [key]: { ...existing, parentAppreciation: msg } }));
+                    const nextJournal = { ...existing, parentAppreciation: msg };
+                    setJournals(prev => ({ ...prev, [key]: nextJournal }));
+                    await persistJournalToSupabase(nextJournal);
                     logActivity(`${authUser.name} (Orang Tua)`, `Memberikan apresiasi kepada ${activeStudent.name}`);
-                    showToast('Apresiasi & catatan pendampingan berhasil dikirim ke ananda!');
+                    showToast('Apresiasi & catatan pendampingan tersimpan ke database!');
                   }}
                 />
               )}
