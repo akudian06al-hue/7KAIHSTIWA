@@ -2967,7 +2967,7 @@
         if (!supabaseClient) return;
         try {
           const targetId = ensureUuid(scObj.schoolId || "11111111-1111-1111-1111-111111111111");
-          await supabaseClient.from('schools').upsert({
+          const { error } = await supabaseClient.from('schools').upsert({
             id: targetId,
             school_name: scObj.schoolName,
             department_name: scObj.departmentName,
@@ -2980,6 +2980,10 @@
             school_logo_url: scObj.schoolLogoUrl || null,
             updated_at: new Date().toISOString()
           }, { onConflict: 'id' });
+          if (error) {
+            console.error("Gagal menyimpan profil sekolah ke Supabase:", error);
+            showToast(`Peringatan Supabase (schools): ${error.message}`, 'info');
+          }
         } catch (err) {
           console.error("Gagal menyimpan profil sekolah ke Supabase:", err);
         }
@@ -2992,7 +2996,7 @@
           const payload = studentList.map(st => ({
             id: ensureUuid(st.id),
             school_id: schoolId,
-            nisn: st.nisn,
+            nisn: String(st.nisn).trim(),
             name: st.name,
             password_hash: st.password || '123',
             class_name: st.className || '5A',
@@ -3004,8 +3008,17 @@
             parent_name: st.parentName || 'Orang Tua Wali',
             parent_password_hash: st.parentPassword || '123'
           }));
-          const { error } = await supabaseClient.from('students').upsert(payload, { onConflict: 'nisn' });
-          if (error) console.error("Error upsert siswa Supabase:", error);
+
+          // Kirim bertahap per 100 baris agar aman untuk ratusan murid sekaligus
+          const chunkSize = 100;
+          for (let i = 0; i < payload.length; i += chunkSize) {
+            const chunk = payload.slice(i, i + chunkSize);
+            const { error } = await supabaseClient.from('students').upsert(chunk, { onConflict: 'nisn' });
+            if (error) {
+              console.error("Error upsert siswa Supabase:", error);
+              showToast(`Gagal menyimpan sebagian data siswa ke Supabase: ${error.message}`, 'info');
+            }
+          }
         } catch (err) {
           console.error("Gagal menyimpan siswa ke Supabase:", err);
         }
@@ -3026,7 +3039,10 @@
             phone: tch.phone || '-'
           }));
           const { error } = await supabaseClient.from('teachers').upsert(payload, { onConflict: 'username' });
-          if (error) console.error("Error upsert guru Supabase:", error);
+          if (error) {
+            console.error("Error upsert guru Supabase:", error);
+            showToast(`Gagal menyimpan data guru wali ke Supabase: ${error.message}`, 'info');
+          }
         } catch (err) {
           console.error("Gagal menyimpan guru wali ke Supabase:", err);
         }
@@ -3049,7 +3065,10 @@
             habits: jrnObj.habits || {},
             updated_at: new Date().toISOString()
           }, { onConflict: 'student_id,journal_date' });
-          if (error) console.error("Error upsert jurnal Supabase:", error);
+          if (error) {
+            console.error("Error upsert jurnal Supabase:", error);
+            showToast(`Gagal menyimpan jurnal ke Supabase: ${error.message}`, 'info');
+          }
         } catch (err) {
           console.error("Gagal menyimpan jurnal ke Supabase:", err);
         }
@@ -3059,7 +3078,7 @@
         if (!supabaseClient || !annObj) return;
         try {
           const schoolId = ensureUuid(schoolData.schoolId || "11111111-1111-1111-1111-111111111111");
-          await supabaseClient.from('announcements').upsert({
+          const { error } = await supabaseClient.from('announcements').upsert({
             id: ensureUuid(annObj.id),
             school_id: schoolId,
             title: annObj.title,
@@ -3067,9 +3086,48 @@
             author: annObj.author || 'Admin Sekolah',
             published_date: annObj.date || TODAY_STR
           }, { onConflict: 'id' });
+          if (error) {
+            console.error("Gagal menyimpan pengumuman ke Supabase:", error);
+          }
         } catch (err) {
           console.error("Gagal menyimpan pengumuman ke Supabase:", err);
         }
+      };
+
+      // Mengambil seluruh baris tabel tanpa terpotong limit default 1000
+      const fetchAllRowsFromTable = async (clientInstance, tableName, orderCol = 'created_at', ascending = true) => {
+        const allRows = [];
+        const pageSize = 1000;
+        let from = 0;
+
+        while (true) {
+          const query = clientInstance
+            .from(tableName)
+            .select('*')
+            .range(from, from + pageSize - 1);
+
+          const { data, error } = orderCol
+            ? await query.order(orderCol, { ascending })
+            : await query;
+
+          if (error) {
+            console.warn(`Query ${tableName} dengan order ${orderCol} bermasalah, mencoba tanpa order:`, error.message);
+            const fallbackRes = await clientInstance.from(tableName).select('*').range(from, from + pageSize - 1);
+            if (fallbackRes.error) {
+              throw fallbackRes.error;
+            }
+            if (fallbackRes.data && fallbackRes.data.length > 0) {
+              allRows.push(...fallbackRes.data);
+            }
+            break;
+          }
+
+          if (!data || data.length === 0) break;
+          allRows.push(...data);
+          if (data.length < pageSize) break;
+          from += pageSize;
+        }
+        return allRows;
       };
 
       const syncFromSupabase = async (clientInstance = supabaseClient, silent = false) => {
@@ -3078,16 +3136,16 @@
           return;
         }
         try {
-          const [schoolsRes, teachersRes, studentsRes, journalsRes, announcementsRes] = await Promise.all([
-            clientInstance.from('schools').select('*').limit(1),
-            clientInstance.from('teachers').select('*'),
-            clientInstance.from('students').select('*'),
-            clientInstance.from('daily_journals').select('*'),
-            clientInstance.from('announcements').select('*').order('created_at', { ascending: false })
+          const [schoolsRows, teachersRows, studentsRows, journalsRows, announcementsRows] = await Promise.all([
+            fetchAllRowsFromTable(clientInstance, 'schools', null, false),
+            fetchAllRowsFromTable(clientInstance, 'teachers', 'created_at', true),
+            fetchAllRowsFromTable(clientInstance, 'students', 'created_at', true),
+            fetchAllRowsFromTable(clientInstance, 'daily_journals', 'journal_date', false),
+            fetchAllRowsFromTable(clientInstance, 'announcements', 'created_at', false)
           ]);
 
-          if (schoolsRes.data && schoolsRes.data[0]) {
-            const sc = schoolsRes.data[0];
+          if (schoolsRows && schoolsRows[0]) {
+            const sc = schoolsRows[0];
             setSchoolData(prev => ({
               ...prev,
               schoolId: sc.id,
@@ -3103,10 +3161,10 @@
             }));
           }
 
-          if (teachersRes.data && teachersRes.data.length > 0) {
+          if (teachersRows && teachersRows.length > 0) {
             setSchoolData(prev => ({
               ...prev,
-              teachers: teachersRes.data.map(t => ({
+              teachers: teachersRows.map(t => ({
                 id: t.id,
                 name: t.name,
                 nip: t.nip,
@@ -3118,10 +3176,10 @@
             }));
           }
 
-          if (announcementsRes.data && announcementsRes.data.length > 0) {
+          if (announcementsRows && announcementsRows.length > 0) {
             setSchoolData(prev => ({
               ...prev,
-              announcements: announcementsRes.data.map(a => ({
+              announcements: announcementsRows.map(a => ({
                 id: a.id,
                 title: a.title,
                 content: a.content,
@@ -3131,13 +3189,14 @@
             }));
           }
 
-          if (studentsRes.data && studentsRes.data.length > 0) {
-            setStudents(studentsRes.data.map(s => ({
+          // Jika Supabase sudah terhubung, gunakan data dari tabel students apa adanya agar akun lain melihat data yang sama persis
+          if (Array.isArray(studentsRows)) {
+            setStudents(studentsRows.map(s => ({
               id: s.id,
               name: s.name,
-              nisn: s.nisn,
-              password: s.password_hash,
-              className: s.class_name,
+              nisn: String(s.nisn || ''),
+              password: s.password_hash || '123',
+              className: s.class_name || '5A',
               avatar: s.avatar || '👦🏽',
               religion: s.religion || 'Islam',
               points: s.points || 0,
@@ -3148,9 +3207,9 @@
             })));
           }
 
-          if (journalsRes.data && journalsRes.data.length > 0) {
+          if (Array.isArray(journalsRows)) {
             const mappedJournals = {};
-            journalsRes.data.forEach(j => {
+            journalsRows.forEach(j => {
               mappedJournals[`${j.student_id}_${j.journal_date}`] = {
                 id: j.id,
                 studentId: j.student_id,
@@ -3165,10 +3224,10 @@
             setJournals(mappedJournals);
           }
 
-          if (!silent) showToast('Data berhasil disinkronkan dengan database Supabase!');
+          if (!silent) showToast(`Sinkronisasi selesai (${studentsRows.length} siswa termuat dari Supabase)!`);
         } catch (err) {
           console.error("Error sinkronisasi Supabase:", err);
-          if (!silent) showToast('Gagal menyinkronkan data dari Supabase. Periksa URL/Key & tabel SQL.', 'info');
+          if (!silent) showToast(`Gagal menyinkronkan data dari Supabase: ${err.message || 'Periksa kebijakan RLS & tabel SQL.'}`, 'info');
         }
       };
 
